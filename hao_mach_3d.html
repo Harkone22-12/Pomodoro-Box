@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mạch Buzzer LCD</title>
+<title>Mạch Study Station</title>
 <style>
 :root{
   --bg:#eef1f5; --panel:rgba(255,255,255,.95); --text:#1c2430; --muted:#5b6676; --border:#d5dbe4;
@@ -29,13 +29,13 @@ body{background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-syst
 #app canvas{display:block}
 .labels{position:absolute;inset:0}
 .lbl{font:600 11px/1.2 system-ui,sans-serif;padding:2px 6px;border-radius:6px;background:var(--label-bg);color:var(--label-text);border:1px solid var(--border);white-space:nowrap;pointer-events:none}
-.lbl.pin{font-family:ui-monospace,Consolas,monospace}
+.lbl.pin{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;padding:1px 4px}
 .lbl.big{font-size:12.5px;font-weight:700}
 .lbl.warn{background:#fef3c7;color:#78350f;border-color:#f59e0b}
 .lbl.rail3{background:#dc2626;color:#fff;border-color:transparent}
 .lbl.rail5{background:#ea580c;color:#fff;border-color:transparent}
 .lbl.gnd{background:#18181b;color:#fff;border-color:transparent}
-#panel{position:absolute;top:16px;left:16px;width:350px;max-height:calc(100% - 32px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.12)}
+#panel{position:absolute;top:16px;left:16px;width:360px;max-height:calc(100% - 32px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.12)}
 #panel header{padding:14px 16px 10px;border-bottom:1px solid var(--border);position:relative}
 #panel h1{font-size:17px;margin:0 0 4px}
 #panel header p{margin:0;color:var(--muted);font-size:12.5px;padding-right:70px}
@@ -53,7 +53,10 @@ button:hover{border-color:var(--accent)}
 #stageSeg{flex-direction:column}
 #stageSeg button{text-align:left}
 #stageSeg small{display:block;opacity:.8;font-size:11.5px}
+#stepSeg button{flex:0 0 auto;min-width:40px}
 .desc{font-size:13px;margin:0}
+.stepbox{margin-top:8px;padding:10px;border-radius:10px;background:var(--accent-weak);font-size:13px}
+.stepbox b{display:block;margin-bottom:4px}
 ol.steps{margin:6px 0 0;padding-left:20px;font-size:13px}
 ol.steps li{margin:3px 0}
 .views{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
@@ -66,6 +69,8 @@ ol.steps li{margin:3px 0}
 #legend{list-style:none;margin:0;padding:0}
 #legend li{display:flex;gap:10px;align-items:flex-start;padding:6px;border-radius:8px;cursor:pointer;font-size:13px}
 #legend li:hover,#legend li.pinned{background:var(--accent-weak)}
+#legend li.head{cursor:default;padding:8px 6px 2px;font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+#legend li.head:hover{background:none}
 .sw{width:22px;height:6px;border-radius:3px;margin-top:7px;flex:none;border:1px solid rgba(127,127,127,.4)}
 .notes ul{margin:0;padding-left:18px;font-size:12.5px;color:var(--muted)}
 .notes li{margin:3px 0}
@@ -81,27 +86,30 @@ ol.steps li{margin:3px 0}
 
 <div id="panel">
   <header>
-    <h1>Mạch của Hào (3D)</h1>
-    <p>Kéo để xoay, cuộn để phóng to, chuột phải để di chuyển.</p>
+    <h1>Mạch Study Station (3D)</h1>
+    <p>Đủ linh kiện của cả nhóm. Kéo để xoay, cuộn để phóng to, chuột phải để di chuyển.</p>
     <button id="collapse" aria-expanded="true">Thu gọn</button>
   </header>
   <div class="body">
     <section>
       <h2>Giai đoạn</h2>
       <div class="seg" id="stageSeg">
-        <button data-stage="1" aria-pressed="true">1 · Thử riêng<small>Dây Dupont cái–cái, chưa cần breadboard</small></button>
-        <button data-stage="2" aria-pressed="false">2 · Ghép nhóm trên breadboard<small>Thanh nguồn 3.3V và 5V dùng chung</small></button>
-        <button data-stage="3" aria-pressed="false">3 · Hàn lên phíp đục lỗ<small>Hàng rào cái cho ESP32, header đực cho module</small></button>
+        <button data-stage="1" aria-pressed="true">1 · Breadboard, lắp từng bước<small>Lắp xong bước nào thử bước đó</small></button>
+        <button data-stage="2" aria-pressed="false">2 · Hàn lên phíp đục lỗ<small>Bản hoàn chỉnh đặt trong hộp</small></button>
       </div>
     </section>
     <section>
       <h2>Làm gì ở giai đoạn này</h2>
       <p class="desc" id="desc"></p>
+      <div id="stepWrap">
+        <div class="seg" id="stepSeg" style="margin-top:8px"></div>
+        <div class="stepbox" id="stepBox"></div>
+      </div>
       <ol class="steps" id="steps"></ol>
       <label class="chk" id="liftRow" hidden><input type="checkbox" id="liftChk"> Nhấc ESP32 lên để xem bên dưới</label>
     </section>
     <section>
-      <h2>Thử mức chân D25 (GPIO25)</h2>
+      <h2>Thử mức chân D25 của buzzer</h2>
       <div class="seg" id="gpioSeg">
         <button data-g="HIGH" aria-pressed="true">HIGH</button>
         <button data-g="LOW" aria-pressed="false">LOW</button>
@@ -157,20 +165,20 @@ const camera = new THREE.PerspectiveCamera(40, 1, 1, 3000);
 const controls = new THREE.OrbitControls(camera, labelRenderer.domElement);
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.495;
-controls.minDistance = 25; controls.maxDistance = 800;
+controls.minDistance = 25; controls.maxDistance = 900;
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x6b6656, 0.78));
 const sun = new THREE.DirectionalLight(0xffffff, 0.72);
-sun.position.set(70, 240, 150);
+sun.position.set(70, 260, 160);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, {left:-220, right:220, top:200, bottom:-200, near:10, far:700});
+Object.assign(sun.shadow.camera, {left:-260, right:260, top:240, bottom:-240, near:10, far:800});
 sun.shadow.camera.updateProjectionMatrix();
 scene.add(sun);
 
 const tableMat = new THREE.MeshStandardMaterial({roughness:.9});
-const table = new THREE.Mesh(new THREE.PlaneGeometry(560, 420), tableMat);
-table.rotation.x = -Math.PI/2; table.position.set(10, 0, 10); table.receiveShadow = true;
+const table = new THREE.Mesh(new THREE.PlaneGeometry(620, 460), tableMat);
+table.rotation.x = -Math.PI/2; table.position.set(10, 0, 0); table.receiveShadow = true;
 scene.add(table);
 function applyTheme(){
   scene.background = new THREE.Color(cssVar('--scene') || '#e6eaf0');
@@ -210,13 +218,15 @@ const blackPlastic = mat(0x1a1a1a, {roughness:.7});
 const housingMat = mat(0x2a2a2a, {roughness:.55});
 const silver = mat(0xc8ccd2, {metalness:.75, roughness:.3});
 const leadMat = mat(0xb8bcc2, {metalness:.7, roughness:.35});
-const ghostMat = c => new THREE.MeshStandardMaterial({color:c, transparent:true, opacity:.55, depthWrite:false});
-const C = {red:0xdc2626, orange:0xea580c, black:0x18181b, yellow:0xeab308, blue:0x2563eb, green:0x16a34a};
+const pcbBlue = mat(0x1e3a8a);
+const C = {red:0xdc2626, orange:0xea580c, black:0x18181b, yellow:0xeab308, blue:0x2563eb, green:0x16a34a,
+           purple:0xa855f7, cyan:0x06b6d4, teal:0x14b8a6, violet:0x7c3aed, lime:0x84cc16, pink:0xec4899, slate:0x94a3b8, white:0xe5e7eb};
 
 // stage registry
 const STAGES = {};
-let cur = null; // stage being built
-function newStage(n){ const g = new THREE.Group(); scene.add(g); cur = STAGES[n] = {group:g, wires:{}, buzzerTops:[], rings:[]}; return g; }
+let cur = null;
+function newStage(n){ const g = new THREE.Group(); scene.add(g); cur = STAGES[n] = {group:g, wires:{}, buzzerTops:[], rings:[], parts:[]}; return g; }
+function part(key, name, test){ const g = new THREE.Group(); cur.group.add(g); const p = {key, name, test, group:g, legend:[]}; cur.parts.push(p); return p; }
 
 // ---------- wires ----------
 function regWire(id, mesh, m, color){ cur.wires[id] = {mesh, mat:m, color}; }
@@ -226,13 +236,18 @@ function wire(id, pts, color, parent, r){
   const mesh = add(new THREE.Mesh(new THREE.TubeGeometry(curve, 160, r||.6, 8, false), m), parent);
   regWire(id, mesh, m, color); return mesh;
 }
-function polyWire(id, pts, color, parent){ // flat wire on perfboard, with solder blobs
+// arc between two endpoints; da/db = small offsets for how the wire leaves each end
+function arc(id, a, da, b, db, color, h, parent, r){
+  const mid = [(a[0]+b[0])/2, Math.max(a[1],b[1]) + h, (a[2]+b[2])/2];
+  return wire(id, [a, [a[0]+da[0], a[1]+da[1], a[2]+da[2]], mid, [b[0]+db[0], b[1]+db[1], b[2]+db[2]], b], color, parent, r);
+}
+const UP = [0,8,0], XP = [5,0,0], XN = [-5,0,0];
+function polyWire(id, pts, color, parent){
   const path = new THREE.CurvePath();
   for (let i=0;i<pts.length-1;i++) path.add(new THREE.LineCurve3(new THREE.Vector3(...pts[i]), new THREE.Vector3(...pts[i+1])));
   const m = mat(color, {roughness:.45});
   const mesh = add(new THREE.Mesh(new THREE.TubeGeometry(path, pts.length*30, .5, 8, false), m), parent);
   regWire(id, mesh, m, color);
-  [pts[0], pts[pts.length-1]].forEach(p=>{ const s = new THREE.Mesh(new THREE.ConeGeometry(1.1, 1.1, 12), silver); s.position.set(p[0], 7.1, p[2]); add(s, parent); });
   return mesh;
 }
 
@@ -257,13 +272,10 @@ const shieldTex = canvasTex(320, 350, (g,w,h)=>{
   g.fillStyle='#4b5563'; g.font='bold 34px sans-serif'; g.textAlign='center';
   g.fillText('ESP-WROOM-32', w/2, h/2-10); g.font='24px sans-serif'; g.fillText('Wi-Fi + BT', w/2, h/2+28);
 });
-
-// pinsUp: header pins point up (drawn that way for clarity). Otherwise pins point down into female headers.
 function buildEsp(parent, pinsUp, bottom){
   const g = new THREE.Group(); parent.add(g);
   const top = bottom + 1.6;
-  const side = mat(0x1b2638);
-  topTexturedBox(28,1.6,52, side, espTopTex, 0, bottom+.8, 0, g);
+  topTexturedBox(28,1.6,52, mat(0x1b2638), espTopTex, 0, bottom+.8, 0, g);
   if (pinsUp) [[-12,-24],[12,-24],[-12,24],[12,24]].forEach(([x,z])=>cyl(1.4, bottom, mat(0x9ca3af), x, bottom/2, z, g, 12));
   box(18, .8, 25.5, mat(0x23262b), 0, top+.4, -13.25, g);
   topTexturedBox(16, 2.4, 17.5, silver, shieldTex, 0, top+.8+1.2, -9.75, g, {metalness:.5, roughness:.35});
@@ -284,15 +296,14 @@ function buildEsp(parent, pinsUp, bottom){
   label('ESP32 DevKit V1', 0, top+6, -34, g, 'big');
   return g;
 }
-// female dupont on an up-pointing ESP32 pin (board bottom 2.4 -> pin top 12). Returns housing top.
 function espHousing(parent, side, name, text){
   const {x,z} = pinXZ(side, name);
   box(2.6, 10, 2.6, housingMat, x, 12, z, parent);
-  label(text||name, x + (side==='L' ? -5.5 : 5.5), 19.5, z, parent, 'pin');
+  label(text||name, x + (side==='L' ? -6 : 6), 19.5, z, parent, 'pin');
   return [x, 17, z];
 }
 
-// Buzzer module, low level trigger. Pins point +x. Returns endpoints of the female dupont on each pin.
+// Buzzer module (low level trigger), pins point +x
 const BUZ_ORDER = ['VCC','I/O','GND'];
 const buzSilk = canvasTex(260, 130, (g,w,h)=>{
   g.fillStyle='#1e3a8a'; g.fillRect(0,0,w,h);
@@ -300,26 +311,26 @@ const buzSilk = canvasTex(260, 130, (g,w,h)=>{
   BUZ_ORDER.forEach((n,i)=>g.fillText(n, w-8, h/2 + (i-1)*25.4));
   g.textAlign='left'; g.font='bold 13px sans-serif'; g.fillText('LOW LEVEL', 8, 18); g.fillText('TRIGGER', 8, h-16);
 });
-function buildBuzzerModule(parent, cx, cz){
-  const g = parent;
-  [[-11,-5],[-11,5],[11,-5],[11,5]].forEach(([dx,dz])=>box(1.5,2,1.5,blackPlastic,cx+dx,1,cz+dz,g));
-  topTexturedBox(26, 1.6, 13, mat(0x1e3a8a), buzSilk, cx, 2.8, cz, g);
+function feet(g, cx, cz, dx, dz){ [[-dx,-dz],[-dx,dz],[dx,-dz],[dx,dz]].forEach(([a,b])=>box(1.5,2,1.5,blackPlastic,cx+a,1,cz+b,g)); }
+function buildBuzzerModule(g, cx, cz){
+  feet(g, cx, cz, 11, 5);
+  topTexturedBox(26, 1.6, 13, pcbBlue, buzSilk, cx, 2.8, cz, g);
   const top = mat(0x111111, {emissive:0x000000});
   const body = new THREE.Mesh(new THREE.CylinderGeometry(6,6,8,40), [mat(0x141414,{roughness:.5}), top, mat(0x141414)]);
   body.position.set(cx-4, 3.6+4, cz); add(body, g);
   cyl(1.1, .2, mat(0x333333), cx-4, 11.7, cz, g, 16);
   cur.buzzerTops.push(top);
-  box(2.6, 3.5, 1.8, blackPlastic, cx+6.5, 3.6+1.75, cz-3.5, g);       // S8550 on the module
-  box(3.2, 1, 1.2, mat(0xd9c39a), cx+6.5, 3.6+.5, cz+3.5, g);          // base resistor
-  box(2.5, 2.5, 3*P, blackPlastic, cx+13+1.25, 2.8, cz, g);
+  box(2.6, 3.5, 1.8, blackPlastic, cx+6.5, 5.35, cz-3.5, g);
+  box(3.2, 1, 1.2, mat(0xd9c39a), cx+6.5, 4.1, cz+3.5, g);
+  box(2.5, 2.5, 3*P, blackPlastic, cx+14.25, 2.8, cz, g);
   const ends = {};
   BUZ_ORDER.forEach((n,i)=>{
     const z = cz + (i-1)*P;
-    box(9, .64, .64, gold, cx+13+4.5, 2.8, z, g);
+    box(9, .64, .64, gold, cx+17.5, 2.8, z, g);
     box(10, 2.6, 2.6, housingMat, cx+22, 2.8, z, g);
     ends[n] = [cx+27, 2.8, z];
   });
-  label('Buzzer module (kích mức thấp)', cx-4, 18, cz, g, 'big');
+  label('Buzzer (Hào)', cx-4, 18, cz, g, 'big');
   label('VCC · I/O · GND', cx+19, 8, cz, g, 'pin');
   for (let i=0;i<3;i++){
     const r = new THREE.Mesh(new THREE.TorusGeometry(7, .35, 8, 48), new THREE.MeshBasicMaterial({color:0x22c55e, transparent:true, opacity:0}));
@@ -329,7 +340,75 @@ function buildBuzzerModule(parent, cx, cz){
   return ends;
 }
 
-// LCD1602 + PCF8574, header on the back pointing -x. dx shifts it along x.
+// LM393 light sensor module, 4 pins point +x
+const LDR_ORDER = ['VCC','GND','DO','AO'];
+const ldrSilk = canvasTex(320, 140, (g,w,h)=>{
+  g.fillStyle='#1e3a8a'; g.fillRect(0,0,w,h);
+  g.fillStyle='#e5edff'; g.font='bold 14px sans-serif'; g.textAlign='right'; g.textBaseline='middle';
+  LDR_ORDER.forEach((n,i)=>g.fillText(n, w-8, h/2 + (i-1.5)*25.4));
+});
+function buildLdrModule(g, cx, cz){
+  feet(g, cx, cz, 13, 5);
+  topTexturedBox(32, 1.6, 14, pcbBlue, ldrSilk, cx, 2.8, cz, g);
+  cyl(2.6, 1.2, mat(0xd97706), cx-13, 6, cz, g, 20);                      // LDR head
+  [-1,1].forEach(s=>cyl(.25, 2.4, leadMat, cx-13+s*1.2, 4.6, cz, g, 6));
+  box(6, 4, 6, mat(0x2563eb), cx-3, 5.6, cz, g);                          // pot
+  box(5, 1.5, 4, blackPlastic, cx+6, 4.35, cz-3, g);                      // LM393
+  box(2.5, 2.5, 4*P, blackPlastic, cx+17.25, 2.8, cz, g);
+  const ends = {};
+  LDR_ORDER.forEach((n,i)=>{
+    const z = cz + (i-1.5)*P;
+    box(9, .64, .64, gold, cx+20.5, 2.8, z, g);
+    if (n !== 'DO'){ box(10, 2.6, 2.6, housingMat, cx+25, 2.8, z, g); ends[n] = [cx+30, 2.8, z]; }
+  });
+  label('Ánh sáng LM393 (Dương)', cx-4, 14, cz, g, 'big');
+  label('VCC · GND · DO · AO', cx+22, 8, cz, g, 'pin');
+  label('DO: không dùng', cx+24, 4, cz+1.27, g);
+  return ends;
+}
+
+// RC522, header on the -x short edge, pins up
+const RC_ORDER = ['SDA','SCK','MOSI','MISO','IRQ','GND','RST','3.3V'];
+const rcTex = canvasTex(600, 400, (g,w,h)=>{
+  g.fillStyle='#1d4ed8'; g.fillRect(0,0,w,h);
+  g.strokeStyle='#c98a3c'; g.lineWidth=6;
+  for (let i=0;i<4;i++) g.strokeRect(170+i*14, 50+i*14, 380-i*28, 300-i*28);
+  g.fillStyle='#e5edff'; g.font='bold 30px sans-serif'; g.textAlign='center'; g.fillText('RFID-RC522', 360, 210);
+});
+function buildRc522(g, cx, cz){
+  feet(g, cx, cz, 27, 17);
+  topTexturedBox(60, 1.6, 40, mat(0x1d4ed8), rcTex, cx, 2.8, cz, g);
+  const hx = cx - 27.5;
+  box(2.5, 2.5, 8*P, blackPlastic, hx, 4.85, cz, g);
+  const tops = {};
+  RC_ORDER.forEach((n,i)=>{
+    const z = cz + (i-3.5)*P;
+    box(.64, 6, .64, gold, hx, 9.1, z, g);
+    if (n !== 'IRQ'){ box(2.6, 10, 2.6, housingMat, hx, 12, z, g); tops[n] = [hx, 17, z]; }
+    label(n, hx + (i%2 ? 5 : 11), 6, z, g, 'pin');
+  });
+  label('RFID RC522 (Dương): CHỈ 3.3V', cx+5, 12, cz, g, 'warn');
+  label('IRQ: không dùng', hx-10, 4, cz + (4-3.5)*P, g);
+  return tops;
+}
+
+// DHT22 / AM2302 with its own 3-wire cable from the bottom
+const dhtTex = canvasTex(150, 250, (g,w,h)=>{
+  g.fillStyle='#f5f5f4'; g.fillRect(0,0,w,h);
+  g.fillStyle='#57534e';
+  for (let r=0;r<7;r++) for (let c=0;c<4;c++) g.fillRect(18+c*30, 18+r*24, 22, 12);
+  g.font='bold 20px sans-serif'; g.textAlign='center'; g.fillText('AM2302', w/2, h-28);
+});
+function buildDht(g, x, z){
+  const side = mat(0xf5f5f4);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(15.1, 25, 7.7), [side, side, side, side, new THREE.MeshStandardMaterial({map:dhtTex}), side]);
+  body.position.set(x, 3+12.5, z); add(body, g);
+  box(8, 3, 4, blackPlastic, x, 1.5, z, g);
+  label('DHT22 / AM2302 (Minh)', x, 33, z, g, 'big');
+  return {VCC:[x-2.2, 1.5, z-2], DATA:[x, 1.5, z-2], GND:[x+2.2, 1.5, z-2]};
+}
+
+// LCD1602 + PCF8574, header on the back pointing -x
 const LCD_PIN = {GND:19.62, VCC:17.08, SDA:14.54, SCL:12};
 const LZ = -25.6;
 const lcdScreen = canvasTex(640, 150, (g,w,h)=>{
@@ -340,8 +419,8 @@ const lcdScreen = canvasTex(640, 150, (g,w,h)=>{
   const put=(s,row)=>{ for (let i=0;i<s.length;i++) g.fillText(s[i], 20+i*38.5, 18+row*64); };
   put('STUDY STATION', 0); put('Timer:  25:00', 1);
 });
-function buildLcd(parent, dx){
-  const g = parent, X = 85 + dx, LEND = 31 + dx;
+function buildLcd(g, dx){
+  const X = 85 + dx, LEND = 31 + dx;
   box(80, 36, 1.6, mat(0x1f7a3a), X, 20, -20, g);
   box(6, 2, 9, mat(0x9ca3af), X-33, 1, -20, g); box(6, 2, 9, mat(0x9ca3af), X+33, 1, -20, g);
   box(71, 24, 7, blackPlastic, X, 20, -15.7, g);
@@ -360,181 +439,213 @@ function buildLcd(parent, dx){
     label(n, LEND+19.5, y, LZ-1.5, g, 'pin');
     ends[n] = [LEND, y, LZ];
   });
-  label('LCD1602 + I2C (PCF8574)', X, 44, -16, g, 'big');
+  label('LCD1602 + I2C (Hào)', X, 44, -16, g, 'big');
   return ends;
 }
-// LCD data lines straight to ESP32 (stages 1 and 2)
-function lcdDataWires(parent, lcd){
-  const d21 = espHousing(parent, 'R', 'D21', 'D21 (SDA)');
-  const d22 = espHousing(parent, 'R', 'D22', 'D22 (SCL)');
-  wire('lS', [d21, [PX,23,-7.62], [20,22,-14], [25.5,16,LZ], lcd.SDA], C.blue, parent);
-  wire('lC', [d22, [PX,21,-15.24], [19,18,-20], [25,13,LZ], lcd.SCL], C.green, parent);
+
+// discrete parts (base = surface they stand on)
+function resistorAlongX(g, x1, x2, z, base, bands, name){
+  const cx = (x1+x2)/2, y = base + 3;
+  const body = cyl(1.2, 6.3, mat(0xd9c39a, {roughness:.5}), cx, y, z, g, 18); body.rotation.z = Math.PI/2;
+  bands.forEach((col,i)=>{ const b = cyl(1.26, .55, mat(col), cx-2.1+i*1.25+(i===3?.6:0), y, z, g, 18); b.rotation.z = Math.PI/2; });
+  [x1, x2].forEach(x=>{
+    const half = Math.abs(cx - x) - 3.15;
+    const l = cyl(.3, half, leadMat, (x + (x<cx ? half/2 : -half/2)), y, z, g, 8); l.rotation.z = Math.PI/2;
+    cyl(.3, 3, leadMat, x, base+1.5, z, g, 8);
+  });
+  label(name, cx, y+4, z, g, 'pin');
+}
+const B220 = [0xdc2626, 0xdc2626, 0x7c4a1e, 0xc9a227];
+function led(g, ax, az, kx, kz, base){
+  const x = (ax+kx)/2, z = (az+kz)/2;
+  cyl(.28, 5, leadMat, ax, base+2.5, az, g, 6);
+  cyl(.28, 4, leadMat, kx, base+2, kz, g, 6);
+  const lm = mat(0xef4444, {transparent:true, opacity:.85, emissive:0x7f1d1d, roughness:.2});
+  cyl(2.9, 1, lm, x, base+5.5, z, g, 24);
+  cyl(2.5, 5, lm, x, base+8.5, z, g, 24);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(2.5, 24, 12, 0, Math.PI*2, 0, Math.PI/2), lm);
+  dome.position.set(x, base+11, z); add(dome, g);
+  label('LED đỏ (chân dài +)', x, base+17, z, g);
+}
+function pushButton(g, x, z, base, dx, dz){
+  [[-dx,-dz],[dx,-dz],[-dx,dz],[dx,dz]].forEach(([a,b])=>cyl(.3, 2, leadMat, x+a, base+1, z+b, g, 6));
+  box(6, 3.5, 6, blackPlastic, x, base+1.75+.6, z, g);
+  cyl(1.75, 1.6, mat(0x3f3f46), x, base+4.9, z, g, 16);
+  label('Nút nhấn 6×6', x, base+10, z, g);
 }
 
-// ================= STAGE 1: direct Dupont =================
-(function(){
-  const g = newStage(1);
-  buildEsp(g, true, 2.4);
-  const lcd = buildLcd(g, 0);
-  const bz = buildBuzzerModule(g, -64, 0);
-  const v33 = espHousing(g, 'R', '3V3');
-  const d25 = espHousing(g, 'L', 'D25', 'D25 (GPIO25)');
-  const gndL = espHousing(g, 'L', 'GND', 'GND');
-  const gndR = espHousing(g, 'R', 'GND', 'GND');
-  const vin = espHousing(g, 'L', 'VIN', 'VIN (5V)');
-  wire('bV', [bz.VCC, [-32,5,-2.54], [-27,18,26], [-4,30,38], [PX,25,17.78], v33], C.red, g);
-  wire('bI', [bz['I/O'], [-31,7,0], [-20,21,0], [-PX,25,0], d25], C.yellow, g);
-  wire('bG', [bz.GND, [-31,6,4], [-22,18,12], [-PX,25,15.24], gndL], C.black, g);
-  wire('lG', [gndR, [PX,24,15.24], [20,26,6], [25,24,-15], [27,20.5,LZ], lcd.GND], C.black, g);
-  wire('lV', [vin, [-PX,23,19], [-8,21,42], [18,21,42], [30,20,12], [27,18,-20], lcd.VCC], C.orange, g);
-  lcdDataWires(g, lcd);
-  cur.legend = [
-    [['bV'], C.red, 'VCC buzzer → 3V3'],
-    [['bI'], C.yellow, 'I/O buzzer → D25'],
-    [['bG'], C.black, 'GND buzzer → GND (cạnh VIN)'],
-    [['lV'], C.orange, 'VCC LCD → VIN (5V)'],
-    [['lG'], C.black, 'GND LCD → GND (cạnh 3V3)'],
-    [['lS'], C.blue, 'SDA → D21'],
-    [['lC'], C.green, 'SCL → D22'],
-  ];
-  cur.desc = 'Thử riêng phần của bạn: cắm module thẳng vào ESP32 bằng 7 dây Dupont cái–cái. Chưa cần breadboard.';
-  cur.steps = [
-    'Rút USB. Cắm 3 dây buzzer: VCC → 3V3, I/O → D25, GND → GND.',
-    'Cắm 4 dây LCD: VCC → VIN, GND → GND, SDA → D21, SCL → D22.',
-    'Cắm USB. Đèn nền LCD sáng. Vặn biến trở xanh sau LCD đến khi thấy hàng ô vuông.',
-    'Rút dây I/O khỏi D25, chạm vào GND: buzzer phải kêu. Cắm lại.',
-    'Nạp chương trình I2C scanner để biết địa chỉ LCD (0x27 hoặc 0x3F).',
-  ];
-  cur.notes = [
-    'Thứ tự VCC · I/O · GND trên module của bạn có thể khác. Đọc chữ in cạnh chân.',
-    'Buzzer cấp 3V3, không cấp 5V: nếu cấp 5V thì xuất HIGH vẫn không tắt được buzzer.',
-    'Mô hình vẽ chân ESP32 hướng lên cho dễ nhìn. Board thật thường hướng xuống.',
-  ];
-  cur.views = {
-    'Tổng thể': [[30,150,210],[15,8,-5]],
-    'Từ trên xuống': [[10,270,1],[10,0,-5]],
-    'Cụm buzzer': [[-35,60,70],[-48,5,0]],
-    'Chân ESP32': [[0,70,70],[0,10,0]],
-    'LCD mặt trước': [[85,38,95],[80,20,-15]],
-    'LCD mặt sau': [[20,45,-105],[60,16,-24]],
-  };
-})();
-
-// ================= STAGE 2: breadboard power rails =================
-function buildBreadboard(parent, cx, z0){
+// ================= STAGE 1: breadboard =================
+function buildBreadboard(g, cx, z0){
   const W = 165, D = 55, H = 9.5, S = 8;
   const x0 = cx - 31*P;
   const bx = c => x0 + c*P;
   const Z = {'top+': z0+4.5, 'top-': z0+7.04, 'bot-': z0+46, 'bot+': z0+48.54};
   const rowZ = k => k < 5 ? z0+11.5+k*P : z0+29.3+(k-5)*P;
-  const tex = canvasTex(W*S, D*S, (g)=>{
+  const tex = canvasTex(W*S, D*S, (c)=>{
     const px = (x,z)=>[(x-(cx-W/2))*S, (z-z0)*S];
-    g.fillStyle='#f4f1ea'; g.fillRect(0,0,W*S,D*S);
-    g.fillStyle='#e2dccd'; g.fillRect(0,(23.3)*S,W*S,4.5*S);
-    const line=(z,col)=>{ g.strokeStyle=col; g.lineWidth=5;
-      [[bx(-.6),bx(29.4)],[bx(32.6),bx(62.6)]].forEach(([a,b])=>{ g.beginPath(); g.moveTo(...px(a,z)); g.lineTo(...px(b,z)); g.stroke(); }); };
+    c.fillStyle='#f4f1ea'; c.fillRect(0,0,W*S,D*S);
+    c.fillStyle='#e2dccd'; c.fillRect(0,23.3*S,W*S,4.5*S);
+    const line=(z,col)=>{ c.strokeStyle=col; c.lineWidth=5;
+      [[bx(-.6),bx(29.4)],[bx(32.6),bx(62.6)]].forEach(([a,b])=>{ c.beginPath(); c.moveTo(...px(a,z)); c.lineTo(...px(b,z)); c.stroke(); }); };
     line(z0+2.4,'#dc2626'); line(z0+9.1,'#2563eb'); line(z0+43.9,'#2563eb'); line(z0+50.6,'#dc2626');
-    g.fillStyle='#3f3a33';
-    const hole=(x,z)=>{ const [a,b]=px(x,z); g.fillRect(a-5,b-5,10,10); };
-    for (let c=0;c<63;c++){
-      for (let k=0;k<10;k++) hole(bx(c), rowZ(k));
-      if (c%6 !== 5) Object.values(Z).forEach(z=>hole(bx(c), z));
+    c.fillStyle='#3f3a33';
+    const hole=(x,z)=>{ const [a,b]=px(x,z); c.fillRect(a-5,b-5,10,10); };
+    for (let k=0;k<63;k++){
+      for (let r=0;r<10;r++) hole(bx(k), rowZ(r));
+      if (k%6 !== 5) Object.values(Z).forEach(z=>hole(bx(k), z));
     }
-    g.fillStyle='#6b6458'; g.font='bold 15px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
-    'abcdefghij'.split('').forEach((ch,k)=>{ g.fillText(ch, ...px(bx(-1.3), rowZ(k))); });
-    for (let c=0;c<63;c+=5) g.fillText(String(c+1), ...px(bx(c), z0+26));
-    g.font='bold 20px sans-serif';
-    g.fillStyle='#dc2626'; g.fillText('+', ...px(bx(-1.5), Z['top+'])); g.fillText('+', ...px(bx(-1.5), Z['bot+']));
-    g.fillStyle='#2563eb'; g.fillText('−', ...px(bx(-1.5), Z['top-'])); g.fillText('−', ...px(bx(-1.5), Z['bot-']));
+    c.fillStyle='#6b6458'; c.font='bold 15px sans-serif'; c.textAlign='center'; c.textBaseline='middle';
+    'abcdefghij'.split('').forEach((ch,r)=>{ c.fillText(ch, ...px(bx(-1.3), rowZ(r))); });
+    for (let k=0;k<63;k+=5) c.fillText(String(k+1), ...px(bx(k), z0+26));
+    c.font='bold 20px sans-serif';
+    c.fillStyle='#dc2626'; c.fillText('+', ...px(bx(-1.5), Z['top+'])); c.fillText('+', ...px(bx(-1.5), Z['bot+']));
+    c.fillStyle='#2563eb'; c.fillText('−', ...px(bx(-1.5), Z['top-'])); c.fillText('−', ...px(bx(-1.5), Z['bot-']));
   });
-  topTexturedBox(W, H, D, mat(0xeae6dc), tex, cx, H/2, z0+D/2, parent);
-  label('Breadboard MB-102', cx, 14, z0+D+4, parent, 'big');
-  return {bx, Z, rowZ, H};
+  topTexturedBox(W, H, D, mat(0xeae6dc), tex, cx, H/2, z0+D/2, g);
+  label('Breadboard MB-102', cx, 14, z0+D+4, g, 'big');
+  return {bx, Z, rowZ};
 }
-function plug(parent, x, z){ box(.64, 3, .64, gold, x, 8.5, z, parent); box(2.5, 12, 2.5, housingMat, x, 9.5+6, z, parent); return [x, 21.5, z]; }
+function plug(g, x, z){ box(.64, 3, .64, gold, x, 8.5, z, g); box(2.5, 12, 2.5, housingMat, x, 15.5, z, g); return [x, 21.5, z]; }
+function jumper(id, g, x1, z1, x2, z2, color){ return wire(id, [[x1,9.5,z1],[x1,12.5,z1],[x2,12.5,z2],[x2,9.5,z2]], color, g, .45); }
 
 (function(){
-  const g = newStage(2);
-  buildEsp(g, true, 2.4);
-  const lcd = buildLcd(g, 0);
-  const bz = buildBuzzerModule(g, -64, 0);
-  const bb = buildBreadboard(g, -10, 32);
-  const R = (rail, c) => plug(g, bb.bx(c), bb.Z[rail]);
-  const v33 = espHousing(g, 'R', '3V3');
-  const d25 = espHousing(g, 'L', 'D25', 'D25 (GPIO25)');
-  const gndL = espHousing(g, 'L', 'GND', 'GND');
-  const gndR = espHousing(g, 'R', 'GND', 'GND');
-  const vin = espHousing(g, 'L', 'VIN', 'VIN (5V)');
-  // ESP32 -> rails
-  const p3 = R('top+', 39), pGt = R('top-', 42), p5 = R('bot+', 33), pGb = R('bot-', 30);
-  wire('e3', [v33, [PX,25,17.78], [11,31,28], [p3[0],29,p3[2]], p3], C.red, g);
-  wire('eGt', [gndR, [PX,26,15.24], [16,31,29], [pGt[0],28,pGt[2]], pGt], C.black, g);
-  wire('e5', [vin, [-PX,26,19], [-8,34,45], [p5[0],31,72], [p5[0],29,p5[2]], p5], C.orange, g);
-  wire('eGb', [gndL, [-13,24,16], [-17,30,45], [pGb[0],30,70], [pGb[0],28,pGb[2]], pGb], C.black, g);
-  // bridges across a possibly split rail
-  const b1 = R('top+', 28), b2 = R('top+', 34), b3 = R('top-', 27), b4 = R('top-', 33);
-  wire('br', [b1, [b1[0],25,b1[2]], [b2[0],25,b2[2]], b2], C.red, g, .5);
-  wire('bgr', [b3, [b3[0],24,b3[2]], [b4[0],24,b4[2]], b4], C.black, g, .5);
-  label('Nối tắt chỗ thanh nguồn bị đứt (nếu có)', bb.bx(31), 31, bb.Z['top+']-2, g, 'warn');
-  // buzzer -> 3.3V rail, I/O straight to ESP32
-  const pbV = R('top+', 14), pbG = R('top-', 16);
-  wire('bV', [bz.VCC, [-33,5,-2.54], [-37,20,14], [pbV[0],30,pbV[2]], pbV], C.red, g);
-  wire('bG', [bz.GND, [-33,6,4], [-39,18,20], [pbG[0],28,pbG[2]], pbG], C.black, g);
-  wire('bI', [bz['I/O'], [-31,8,0], [-20,22,0], [-PX,26,0], d25], C.yellow, g);
-  // LCD -> 5V rail, data straight to ESP32
-  const plV = R('bot+', 56), plG = R('bot-', 58);
-  wire('lV', [lcd.VCC, [26,18,-20], [36,27,10], [plV[0],31,72], [plV[0],29,plV[2]], plV], C.orange, g);
-  wire('lG', [lcd.GND, [27,21,-20], [33,31,10], [plG[0],32,70], [plG[0],28,plG[2]], plG], C.black, g);
-  lcdDataWires(g, lcd);
-  // rail labels
-  label('3.3V', bb.bx(-4), 12, bb.Z['top+'], g, 'rail3');
-  label('GND', bb.bx(-4), 12, bb.Z['top-']+1.5, g, 'gnd');
-  label('GND', bb.bx(-4), 12, bb.Z['bot-']-1.5, g, 'gnd');
-  label('5V', bb.bx(-4), 12, bb.Z['bot+'], g, 'rail5');
-  // teammates (ghost)
-  box(15.5, 20, 7.7, ghostMat(0xffffff), bb.bx(50), 9.5+10, bb.rowZ(1), g);
-  label('DHT22 (Minh): lấy nguồn ở thanh 3.3V', bb.bx(50), 34, bb.rowZ(1), g);
-  box(60, 1.6, 40, ghostMat(0x2563eb), -128, 4, 62, g);
-  label('RC522 (Dương): CHỈ cấp 3.3V', -128, 12, 62, g, 'warn');
-  box(32, 1.6, 14, ghostMat(0x1e3a8a), -128, 4, 20, g);
-  label('Cảm biến ánh sáng (Dương): 3.3V', -128, 12, 20, g);
-  cur.legend = [
-    [['e3'], C.red, '3V3 của ESP32 → thanh 3.3V (+ phía trên)'],
-    [['eGt','eGb'], C.black, 'Hai chân GND của ESP32 → hai thanh GND'],
-    [['e5'], C.orange, 'VIN (5V) của ESP32 → thanh 5V (+ phía dưới)'],
-    [['br','bgr'], C.red, 'Dây nối tắt qua chỗ đứt giữa thanh nguồn'],
-    [['bV','bG'], C.red, 'Buzzer: VCC → thanh 3.3V, GND → thanh GND'],
-    [['bI'], C.yellow, 'I/O buzzer → D25 (cắm thẳng vào ESP32)'],
-    [['lV','lG'], C.orange, 'LCD: VCC → thanh 5V, GND → thanh GND'],
-    [['lS','lC'], C.blue, 'SDA → D21, SCL → D22 (cắm thẳng vào ESP32)'],
-  ];
-  cur.desc = 'Ghép với cả nhóm: ESP32 nằm ngoài breadboard. Chỉ kéo nguồn sang 2 cặp thanh nguồn: trên là 3.3V, dưới là 5V. Dây tín hiệu vẫn cắm thẳng vào ESP32.';
-  cur.steps = [
-    'Dán băng keo ghi "3.3V" và "5V" lên hai thanh + để không nhầm.',
-    'Đo thông mạch hai đầu mỗi thanh nguồn. Nếu đứt ở giữa thì cắm dây nối tắt.',
-    'Dây đực–cái: 3V3 → thanh 3.3V, VIN → thanh 5V, hai chân GND → hai thanh −.',
-    'Buzzer lấy nguồn ở thanh 3.3V, LCD lấy nguồn ở thanh 5V.',
-    'Đo lại: 3.3V và 5V không được thông với GND, rồi mới cắm USB.',
-  ];
+  const S = newStage(1);
+  buildEsp(S, true, 2.4);
+  const bb = buildBreadboard(S, -10, 32);
+  const rail = (g, r, c) => plug(g, bb.bx(c), bb.Z[r]);
+  const hole = (g, c, k) => plug(g, bb.bx(c), bb.rowZ(k));
+
+  // 1. power
+  let p = part('pw', '1 · Nguồn', 'Cắm USB, dùng đồng hồ đo: thanh 3.3V ≈ 3.3V, thanh 5V ≈ 5V so với GND. Đo ở cả hai nửa thanh để chắc dây nối tắt đã thông.');
+  { const g = p.group;
+    const v33 = espHousing(g,'R','3V3'), gR = espHousing(g,'R','GND'), vin = espHousing(g,'L','VIN','VIN (5V)'), gL = espHousing(g,'L','GND');
+    const p3 = rail(g,'top+',39), pGt = rail(g,'top-',42), p5 = rail(g,'bot+',34), pGb = rail(g,'bot-',37);
+    wire('e3', [v33, [PX,25,17.78], [11,31,28], [p3[0],29,p3[2]], p3], C.red, g);
+    wire('eGt', [gR, [PX,26,15.24], [16,31,29], [pGt[0],28,pGt[2]], pGt], C.black, g);
+    wire('e5', [vin, [-PX,27,19], [-8,35,45], [p5[0],32,72], [p5[0],29,p5[2]], p5], C.orange, g);
+    wire('eGb', [gL, [-13,25,16], [-4,30,45], [pGb[0],31,70], [pGb[0],28,pGb[2]], pGb], C.black, g);
+    jumper('br', g, bb.bx(28), bb.Z['top+'], bb.bx(34), bb.Z['top+'], C.red);
+    jumper('bgr', g, bb.bx(27), bb.Z['top-'], bb.bx(33), bb.Z['top-'], C.black);
+    label('Nối tắt chỗ thanh nguồn bị đứt (nếu có)', bb.bx(31), 24, bb.Z['top+']-3, g, 'warn');
+    label('3.3V', bb.bx(-4), 12, bb.Z['top+'], g, 'rail3');
+    label('GND', bb.bx(-4), 12, bb.Z['top-']+1.5, g, 'gnd');
+    label('GND', bb.bx(-4), 12, bb.Z['bot-']-1.5, g, 'gnd');
+    label('5V', bb.bx(-4), 12, bb.Z['bot+'], g, 'rail5');
+    p.legend = [
+      [['e3'], C.red, '3V3 → thanh 3.3V (+ phía trên)'],
+      [['e5'], C.orange, 'VIN (5V) → thanh 5V (+ phía dưới)'],
+      [['eGt','eGb'], C.black, 'Hai chân GND → hai thanh −'],
+      [['br','bgr'], C.red, 'Dây nối tắt qua chỗ đứt giữa thanh'],
+    ];
+  }
+  // 2. LCD
+  p = part('lcd', '2 · LCD (Hào)', 'Đèn nền sáng. Vặn biến trở xanh sau LCD đến khi thấy hàng ô vuông. Nạp I2C scanner phải thấy địa chỉ 0x27 hoặc 0x3F.');
+  { const g = p.group, lcd = buildLcd(g, 0);
+    const d21 = espHousing(g,'R','D21','D21 (SDA)'), d22 = espHousing(g,'R','D22','D22 (SCL)');
+    const plV = rail(g,'bot+',56), plG = rail(g,'bot-',58);
+    wire('lS', [d21, [PX,23,-7.62], [20,22,-14], [25.5,16,LZ], lcd.SDA], C.blue, g);
+    wire('lC', [d22, [PX,21,-15.24], [19,18,-20], [25,13,LZ], lcd.SCL], C.green, g);
+    wire('lV', [lcd.VCC, [26,18,-20], [36,27,10], [plV[0],31,72], [plV[0],29,plV[2]], plV], C.orange, g);
+    wire('lG', [lcd.GND, [27,21,-20], [33,31,10], [plG[0],32,70], [plG[0],28,plG[2]], plG], C.black, g);
+    p.legend = [
+      [['lV'], C.orange, 'VCC → thanh 5V'], [['lG'], C.black, 'GND → thanh GND'],
+      [['lS'], C.blue, 'SDA → D21'], [['lC'], C.green, 'SCL → D22'],
+    ];
+  }
+  // 3. buzzer
+  p = part('buz', '3 · Buzzer (Hào)', 'Rút dây I/O khỏi D25 rồi chạm vào GND: buzzer phải kêu. Cắm lại vào D25.');
+  { const g = p.group, bz = buildBuzzerModule(g, -64, 0);
+    const d25 = espHousing(g,'L','D25','D25 (GPIO25)');
+    const pV = rail(g,'top+',14), pG = rail(g,'top-',16);
+    wire('bV', [bz.VCC, [-33,5,-2.54], [-37,20,14], [pV[0],30,pV[2]], pV], C.red, g);
+    wire('bG', [bz.GND, [-33,6,4], [-39,18,20], [pG[0],28,pG[2]], pG], C.black, g);
+    wire('bI', [bz['I/O'], [-31,8,0], [-20,22,0], [-PX,26,0], d25], C.yellow, g);
+    p.legend = [
+      [['bV'], C.red, 'VCC → thanh 3.3V'], [['bG'], C.black, 'GND → thanh GND'], [['bI'], C.yellow, 'I/O → D25'],
+    ];
+  }
+  // 4. LED + button
+  p = part('io', '4 · LED + nút (Dương)', 'LED: tạm rút dây D26 khỏi ESP32, chạm vào thanh 3.3V, LED phải sáng. Nút: đo thông mạch giữa cột 26 và cột 28, chỉ thông khi nhấn.');
+  { const g = p.group, base = 9.5, k = bb.rowZ;
+    const d26 = espHousing(g,'L','D26'), d27 = espHousing(g,'L','D27');
+    const pa = hole(g, 16, 0), pb = hole(g, 26, 0);
+    wire('wL', [d26, [-PX,24,2.54], [-28,28,28], [pa[0],29,pa[2]], pa], C.purple, g);
+    wire('wB', [d27, [-PX,23,5.08], [-18,26,30], [pb[0],28,pb[2]], pb], C.cyan, g);
+    resistorAlongX(g, bb.bx(16), bb.bx(20), k(1), base, B220, '220Ω');
+    led(g, bb.bx(20), k(3), bb.bx(21), k(3), base);
+    jumper('jL', g, bb.bx(21), k(0), bb.bx(21), bb.Z['top-'], C.black);
+    pushButton(g, bb.bx(27), (k(4)+k(5))/2, base, P, (k(5)-k(4))/2);
+    jumper('jB', g, bb.bx(28), k(0), bb.bx(28), bb.Z['top-'], C.black);
+    label('Nút vắt qua rãnh giữa', bb.bx(27), 20, k(5)+6, g);
+    p.legend = [
+      [['wL'], C.purple, 'D26 → cột 16. Điện trở 220Ω từ cột 16 sang cột 20, chân dài LED ở cột 20'],
+      [['jL'], C.black, 'Chân ngắn LED (cột 21) → thanh GND'],
+      [['wB'], C.cyan, 'D27 → cột 26 (một chân nút)'],
+      [['jB'], C.black, 'Chân còn lại của nút (cột 28) → thanh GND'],
+    ];
+  }
+  // 5. DHT22 + LDR
+  p = part('sens', '5 · DHT22 (Minh) + ánh sáng (Dương)', 'Cảm biến ánh sáng: đèn nguồn trên module sáng, lấy tay che thì đèn DO đổi trạng thái. DHT22 cần code của Minh mới đọc được số.');
+  { const g = p.group;
+    const dht = buildDht(g, 92, 50);
+    const d4 = espHousing(g,'R','D4');
+    const pdV = rail(g,'top+',55), pdG = rail(g,'top-',57);
+    wire('dV', [dht.VCC, [88,1.5,44], [70,24,38], [pdV[0],29,pdV[2]], pdV], C.red, g, .55);
+    wire('dG', [dht.GND, [95,1.5,44], [76,22,42], [pdG[0],28,pdG[2]], pdG], C.black, g, .55);
+    wire('dD', [dht.DATA, [92,1.5,42], [62,32,20], [26,30,8], [PX,25,7.62], d4], C.yellow, g, .55);
+    const ldr = buildLdrModule(g, -66, -32);
+    const d34 = espHousing(g,'L','D34');
+    const prV = rail(g,'top+',8), prG = rail(g,'top-',9);
+    wire('rV', [ldr.VCC, [-32,6,-35.8], [-30,30,-10], [-50,34,20], [prV[0],30,prV[2]], prV], C.red, g);
+    wire('rG', [ldr.GND, [-32,5,-33.3], [-28,28,-8], [-48,32,22], [prG[0],28,prG[2]], prG], C.black, g);
+    wire('rA', [ldr.AO, [-31,8,-28.2], [-22,22,-14], [-PX,25,-10.16], d34], C.teal, g);
+    p.legend = [
+      [['dV','dG'], C.red, 'DHT22: dây đỏ → thanh 3.3V, dây đen → GND'],
+      [['dD'], C.yellow, 'DHT22: dây vàng (DATA) → D4'],
+      [['rV','rG'], C.red, 'Ánh sáng: VCC → thanh 3.3V, GND → GND'],
+      [['rA'], C.teal, 'Ánh sáng: AO → D34 (DO để trống)'],
+    ];
+  }
+  // 6. RC522
+  p = part('rc', '6 · RC522 (Dương)', 'Kiểm tra lại dây 3.3V của RC522 trước khi cắm USB. Đọc UID thẻ cần code của Dương.');
+  { const g = p.group, rc = buildRc522(g, 82, -72);
+    const map = [['SDA','D5','D5 (SS)',C.violet],['SCK','D18','D18 (SCK)',C.cyan],['MOSI','D23','D23 (MOSI)',C.lime],['MISO','D19','D19 (MISO)',C.pink],['RST','TX2','TX2 = GPIO17 (RST)',C.slate]];
+    map.forEach(([n,pin,txt,col],i)=>{
+      const h = espHousing(g,'R',pin,txt), t = rc[n];
+      wire('c'+n, [t, [t[0],24+i,t[2]], [36,34+i*2,-44+i*3], [PX+8,28+i,h[2]], [PX,25,h[2]], h], col, g);
+    });
+    const p3 = rail(g,'top+',46), pG = rail(g,'top-',48);
+    wire('c33', [rc['3.3V'], [rc['3.3V'][0],30,rc['3.3V'][2]], [42,48,-30], [34,42,15], [p3[0],31,p3[2]], p3], C.red, g);
+    wire('cG', [rc.GND, [rc.GND[0],29,rc.GND[2]], [44,46,-32], [38,40,15], [pG[0],29,pG[2]], pG], C.black, g);
+    p.legend = [
+      [['c33'], C.red, '3.3V → thanh 3.3V (tuyệt đối không 5V)'], [['cG'], C.black, 'GND → thanh GND'],
+      [['cSDA'], C.violet, 'SDA (SS) → D5'], [['cSCK'], C.cyan, 'SCK → D18'], [['cMOSI'], C.lime, 'MOSI → D23'],
+      [['cMISO'], C.pink, 'MISO → D19'], [['cRST'], C.slate, 'RST → TX2 (GPIO17)'],
+    ];
+  }
+  cur.desc = 'ESP32 nằm ngoài breadboard. Thanh trên là 3.3V, thanh dưới là 5V. Dây tín hiệu cắm thẳng vào ESP32. Chọn từng bước để xem lắp thêm gì và thử thế nào.';
+  cur.stepped = true;
   cur.notes = [
-    'ESP32 DevKit V1 quá rộng, cắm lên breadboard sẽ che gần hết lỗ, nên để nó nằm ngoài.',
-    'Thanh 3.3V còn cấp cho DHT22, cảm biến ánh sáng và RC522 của nhóm. RC522 cắm nhầm 5V là hỏng.',
-    'Mô hình vẽ phần của bạn rõ nét, phần của bạn khác trong nhóm vẽ mờ.',
+    'Luôn rút USB khi cắm thêm dây. Lắp xong bước nào thử bước đó, lỗi sẽ dễ tìm hơn.',
+    'Thanh 5V chỉ cấp cho LCD. Mọi linh kiện khác dùng 3.3V. RC522 cắm nhầm 5V là hỏng.',
+    'Cảm biến ánh sáng cấp 3.3V để chân AO không vượt 3.3V khi vào ADC của ESP32.',
+    'LED: (3.3V − 2V) / 220Ω ≈ 6 mA, an toàn cho chân GPIO.',
+    'Bạn lắp mạch cho cả nhóm, nhưng mỗi người vẫn phải tự hiểu cách đấu phần của mình vì sẽ bị hỏi riêng.',
+    'Mô hình vẽ chân ESP32 hướng lên cho dễ nhìn. Board thật thường hướng xuống.',
   ];
   cur.views = {
-    'Tổng thể': [[10,230,300],[-5,8,30]],
-    'Từ trên xuống': [[0,340,45],[0,0,30]],
-    'Thanh nguồn': [[-10,110,170],[-10,10,55]],
-    'Cụm buzzer': [[-45,90,110],[-50,8,15]],
-    'Linh kiện cả nhóm': [[-95,120,190],[-90,5,40]],
+    'Tổng thể': [[20,270,340],[5,8,5]],
+    'Từ trên xuống': [[5,420,40],[5,0,0]],
+    'Breadboard': [[-25,120,185],[-25,10,55]],
+    'Bên trái': [[-60,100,90],[-60,5,-15]],
+    'RC522': [[60,110,10],[60,10,-55]],
     'LCD mặt trước': [[85,38,95],[80,20,-15]],
   };
 })();
 
-// ================= STAGE 3: perfboard =================
+// ================= STAGE 2: perfboard =================
 (function(){
-  const g = newStage(3);
-  // perfboard 70 x 50, hole grid x=(i+.5)*P, z=j*P
+  const S = newStage(2);
   const pTex = canvasTex(700, 500, (c)=>{
     c.fillStyle='#2f7d4a'; c.fillRect(0,0,700,500);
     for (let i=-14;i<14;i++) for (let j=-9;j<=9;j++){
@@ -543,94 +654,150 @@ function plug(parent, x, z){ box(.64, 3, .64, gold, x, 8.5, z, parent); box(2.5,
       c.fillStyle='#1b1b1b'; c.beginPath(); c.arc(x,z,4.5,0,Math.PI*2); c.fill();
     }
   });
+  const pb = part('board', 'Phíp', '');
+  const g = pb.group;
   topTexturedBox(70, 1.6, 50, mat(0x2f7d4a), pTex, 0, 5.8, 0, g);
   [[-31,-21],[31,-21],[-31,21],[31,21]].forEach(([x,z])=>cyl(2.2, 5, mat(0xb08d3c,{metalness:.7,roughness:.35}), x, 2.5, z, g, 6));
-  label('Phíp đục lỗ 70×50 mm trên 4 trụ đồng', 0, 4, 30, g, 'big');
-  // female headers 1x15
-  [-PX, PX].forEach(x=>box(2.5, 8.5, 15*P, blackPlastic, x, 6.6+4.25, 0, g));
-  label('Hàng rào cái 1×15', -PX-6, 16, -16, g);
-  label('Hàng rào cái 1×15', PX+6, 16, -16, g);
-  // spacing indicator
+  label('Phíp đục lỗ 70×50 mm', 0, 4, 31, g, 'big');
+  [-PX, PX].forEach(x=>box(2.5, 8.5, 15*P, blackPlastic, x, 10.85, 0, g));
   const dimMat = mat(0x0f766e);
   box(2*PX, .4, .4, dimMat, 0, 16, -21, g);
   [-PX, PX].forEach(x=>box(.4, 3, .4, dimMat, x, 16, -21, g));
-  label('Cách nhau 9 bước lỗ = 22.86 mm', 0, 19, -23, g, 'warn');
-  // ESP32 in the female headers (liftable)
+  label('Hàng rào cái cách nhau 9 bước lỗ = 22.86 mm', 0, 19, -24, g, 'warn');
   const espHolder = new THREE.Group(); g.add(espHolder);
-  buildEsp(espHolder, false, 6.6+8.5+2.5);
+  buildEsp(espHolder, false, 17.6);
   cur.esp = espHolder;
-  // pin name labels beside the headers
-  [['L','D25'],['L','GND'],['L','VIN'],['R','3V3'],['R','GND'],['R','D21'],['R','D22']].forEach(([s,n])=>{
-    const {x,z} = pinXZ(s,n); label(n, x + (s==='L' ? -5 : 5), 9, z, g, 'pin');
-  });
-  // male headers as output ports
-  function maleHeader(x, list, side){
-    const zs = list.map(e=>e[1]);
-    box(2.5, 2.5, list.length*P, blackPlastic, x, 6.6+1.25, (Math.min(...zs)+Math.max(...zs))/2, g);
+
+  // male header column; returns tops by z
+  function maleCol(x, zs, used){
+    const zMin = Math.min(...zs), zMax = Math.max(...zs);
+    box(2.5, 2.5, zs.length*P, blackPlastic, x, 7.85, (zMin+zMax)/2, g);
     const tops = {};
-    list.forEach(([n,z])=>{
-      box(.64, 6, .64, gold, x, 9.1+3, z, g);
-      box(2.6, 10, 2.6, housingMat, x, 14.6, z, g);
-      label(n, x + side*5, 22, z, g, 'pin');
-      tops[n] = [x, 19.6, z];
+    zs.forEach(z=>{
+      box(.64, 6, .64, gold, x, 12.1, z, g);
+      if (used.includes(z)){ box(2.6, 10, 2.6, housingMat, x, 14.6, z, g); }
+      tops[z.toFixed(2)] = [x, 19.6, z];
     });
-    return tops;
+    return z => tops[z.toFixed(2)];
   }
-  const BX = -26.67, LX = 26.67;
-  const hb = maleHeader(BX, [['I/O',-P],['VCC',0],['GND',P]], -1);
-  const hl = maleHeader(LX, [['SCL',-2*P],['SDA',-P],['VCC',0],['GND',P]], 1);
-  label('Header đực 1×3 → buzzer', BX, 28, -8, g);
-  label('Header đực 1×4 → LCD', LX, 28, -10, g);
-  // wires soldered on the board
+  const rows = Array.from({length:15}, (_,i)=>Z0+i*P);
+  const z = (side,n) => pinXZ(side,n).z;
+  // breakout headers next to the ESP32 sockets, bridged row by row
+  const BL = -16.51, BR = 16.51;
+  const usedL = ['D34','D25','D26','D27'].map(n=>z('L',n));
+  const usedR = ['D23','D22','D21','D19','D18','D5','TX2','D4'].map(n=>z('R',n));
+  const bL = maleCol(BL, rows, usedL), bR = maleCol(BR, rows, usedR);
+  rows.forEach(r=>{ box(5.08, .6, .9, silver, -13.97, 6.9, r, g); box(5.08, .6, .9, silver, 13.97, 6.9, r, g); });
+  label('Header đực 1×15 (nối từng chân ESP32 ra)', BL-4, 27, -20, g);
+  label('Header đực 1×15', BR+4, 27, -20, g);
+  [['L','D34'],['L','D25'],['L','D26'],['L','D27']].forEach(([s,n])=>label(n, BL, 25, z(s,n), g, 'pin'));
+  [['R','D23'],['R','D22'],['R','D21'],['R','D19'],['R','D18'],['R','D5'],['R','TX2'],['R','D4']].forEach(([s,n])=>label(n==='TX2'?'TX2/17':n, BR, 25, z(s,n), g, 'pin'));
+  // power columns
+  const six = [-7.62,-5.08,-2.54,0,2.54,5.08];
+  const L3 = maleCol(-29.21, six, [-7.62,-2.54]);
+  const LG = maleCol(-24.13, six, [-7.62,-2.54,5.08]);
+  const RG = maleCol(24.13, six, [-7.62,-2.54,5.08]);
+  const R3 = maleCol(29.21, [-5.08,-2.54,0,2.54], [-5.08,2.54]);
+  const R5 = maleCol(34.29, [-2.54,0], [0]);
+  label('3.3V', -29.21, 24, -11, g, 'rail3'); label('GND', -24.13, 24, -13, g, 'gnd');
+  label('GND', 24.13, 24, -13, g, 'gnd'); label('3.3V', 29.21, 24, -11, g, 'rail3'); label('5V', 34.29, 24, -6, g, 'rail5');
   const y = 7;
-  polyWire('t3', [[PX,y,17.78],[PX,y,20.32],[-31.75,y,20.32],[-31.75,y,0],[BX,y,0]], C.red, g);
-  polyWire('tGb', [[-PX,y,15.24],[BX,y,15.24],[BX,y,P]], C.black, g);
-  polyWire('tI', [[-PX,y,0],[-19.05,y,0],[-19.05,y,-P],[BX,y,-P]], C.yellow, g);
-  polyWire('tC', [[PX,y,-15.24],[24.13,y,-15.24],[24.13,y,-2*P],[LX,y,-2*P]], C.green, g);
-  polyWire('tS', [[PX,y,-7.62],[21.59,y,-7.62],[21.59,y,-P],[LX,y,-P]], C.blue, g);
-  polyWire('tGl', [[PX,y,15.24],[21.59,y,15.24],[21.59,y,P],[LX,y,P]], C.black, g);
-  polyWire('t5', [[-PX,y,17.78],[-PX,y,19.2],[-PX,9.5,20.32],[-PX,y,21.4],[-PX,y,22.86],[31.75,y,22.86],[31.75,y,0],[LX,y,0]], C.orange, g);
-  label('Dây cách điện vắt qua (2 đường chéo nhau)', -PX, 15, 24, g);
-  // off-board modules on Dupont F-F
-  const bz = buildBuzzerModule(g, -68, -1);
-  wire('dbV', [bz.VCC, [-37,6,-3.5], [-31,24,-1], [BX,26,0], hb.VCC], C.red, g, .55);
-  wire('dbI', [bz['I/O'], [-37,8,-1], [-31,22,-3], [BX,25,-P], hb['I/O']], C.yellow, g, .55);
-  wire('dbG', [bz.GND, [-37,5,2.5], [-31,20,3], [BX,24,P], hb.GND], C.black, g, .55);
-  const lcd = buildLcd(g, 30);
-  wire('dlG', [hl.GND, [LX,27,P], [42,28,-12], [56,22,LZ], lcd.GND], C.black, g, .55);
-  wire('dlV', [hl.VCC, [LX,26,0], [44,26,-13], [56,19,LZ], lcd.VCC], C.orange, g, .55);
-  wire('dlS', [hl.SDA, [LX,25,-P], [46,23,-15], [56,16,LZ], lcd.SDA], C.blue, g, .55);
-  wire('dlC', [hl.SCL, [LX,24,-2*P], [48,20,-16], [56,13,LZ], lcd.SCL], C.green, g, .55);
-  cur.legend = [
-    [['t3'], C.red, 'Trên phíp: chân 3V3 → VCC của header buzzer'],
-    [['tI'], C.yellow, 'Trên phíp: D25 → I/O của header buzzer'],
-    [['tGb'], C.black, 'Trên phíp: GND (cạnh VIN) → GND của header buzzer'],
-    [['t5'], C.orange, 'Trên phíp: VIN → VCC của header LCD (vắt qua dây 3V3)'],
-    [['tGl'], C.black, 'Trên phíp: GND (cạnh 3V3) → GND của header LCD'],
-    [['tS','tC'], C.blue, 'Trên phíp: D21 → SDA, D22 → SCL'],
-    [['dbV','dbI','dbG'], C.red, 'Dupont cái–cái: header 1×3 → buzzer module'],
-    [['dlG','dlV','dlS','dlC'], C.orange, 'Dupont cái–cái: header 1×4 → LCD'],
+  polyWire('t3L', [[PX,y,17.78],[PX,y,20.32],[-29.21,y,20.32],[-29.21,y,-7.62]], C.red, g);
+  polyWire('t3R', [[BR,y,17.78],[29.21,y,17.78],[29.21,y,-5.08]], C.red, g);
+  polyWire('tGL', [[-PX,y,15.24],[-24.13,y,15.24],[-24.13,y,-7.62]], C.black, g);
+  polyWire('tGR', [[PX,y,15.24],[24.13,y,15.24],[24.13,y,-7.62]], C.black, g);
+  polyWire('t5', [[-PX,y,17.78],[-PX,y,19.2],[-PX,9.5,20.32],[-PX,y,21.4],[-PX,y,22.86],[34.29,y,22.86],[34.29,y,-2.54]], C.orange, g);
+  label('Dây 5V vắt qua dây 3.3V (dùng dây có vỏ)', -PX, 14, 26, g);
+  pb.legend = [
+    [['t3L','t3R'], C.red, '3V3 → hai hàng chân 3.3V'],
+    [['tGL','tGR'], C.black, 'Hai chân GND → hai hàng chân GND'],
+    [['t5'], C.orange, 'VIN → hàng chân 5V (chỉ cho LCD)'],
   ];
-  cur.desc = 'Bản hoàn chỉnh trong hộp: ESP32 cắm tháo rời trên 2 thanh hàng rào cái hàn lên phíp. Module trên nắp nối với header đực trên phíp bằng dây Dupont cái–cái.';
+  const H = (side,n) => (side==='L' ? bL : bR)(z(side,n));
+
+  let p = part('lcd', 'LCD (Hào)');
+  { const q = p.group, lcd = buildLcd(q, 40);
+    arc('lV', R5(0), UP, lcd.VCC, XN, C.orange, 10, q, .55);
+    arc('lG', RG(-2.54), UP, lcd.GND, XN, C.black, 13, q, .55);
+    arc('lS', H('R','D21'), UP, lcd.SDA, XN, C.blue, 16, q, .55);
+    arc('lC', H('R','D22'), UP, lcd.SCL, XN, C.green, 19, q, .55);
+    p.legend = [[['lV'], C.orange, 'VCC → 5V'], [['lG'], C.black, 'GND → GND'], [['lS'], C.blue, 'SDA → D21'], [['lC'], C.green, 'SCL → D22']];
+  }
+  p = part('buz', 'Buzzer (Hào)');
+  { const q = p.group, bz = buildBuzzerModule(q, -72, 0);
+    arc('bV', bz.VCC, XP, L3(-2.54), UP, C.red, 12, q, .55);
+    arc('bG', bz.GND, XP, LG(-2.54), UP, C.black, 9, q, .55);
+    arc('bI', bz['I/O'], XP, H('L','D25'), UP, C.yellow, 16, q, .55);
+    p.legend = [[['bV'], C.red, 'VCC → 3.3V'], [['bG'], C.black, 'GND → GND'], [['bI'], C.yellow, 'I/O → D25']];
+  }
+  p = part('io', 'LED + nút (Dương)');
+  { const q = p.group, cx = -45, cz = 52;
+    box(28, 1.6, 12, mat(0x2f7d4a), cx, 3.8, cz, q);
+    feet(q, cx, cz, 12, 4.5);
+    pushButton(q, cx-8, cz, 4.6, 2.2, 2.2);
+    led(q, cx+1.27, cz, cx+3.81, cz, 4.6);
+    resistorAlongX(q, cx-6, cx+1.27, cz+5, 4.6, B220, '220Ω');
+    const hx = cx + 11;
+    box(2.5, 2.5, 3*P, blackPlastic, hx, 5.85, cz, q);
+    const mt = {};
+    [['BTN',-P],['LED',0],['GND',P]].forEach(([n,dz])=>{
+      box(.64, 6, .64, gold, hx, 10.1, cz+dz, q); box(2.6, 10, 2.6, housingMat, hx, 12.6, cz+dz, q);
+      label(n, hx+5, 9, cz+dz, q, 'pin'); mt[n] = [hx, 17.6, cz+dz];
+    });
+    label('Mạch nhỏ dưới nắp: nút + LED + 220Ω', cx, 22, cz+8, q, 'big');
+    arc('mB', mt.BTN, UP, H('L','D27'), UP, C.cyan, 14, q, .55);
+    arc('mL', mt.LED, UP, H('L','D26'), UP, C.purple, 17, q, .55);
+    arc('mG', mt.GND, UP, LG(5.08), UP, C.black, 11, q, .55);
+    p.legend = [[['mB'], C.cyan, 'Nút → D27'], [['mL'], C.purple, 'LED (qua 220Ω) → D26'], [['mG'], C.black, 'GND chung của nút và LED → GND']];
+  }
+  p = part('dht', 'DHT22 (Minh)');
+  { const q = p.group, d = buildDht(q, 62, 46);
+    arc('dV', d.VCC, [0,0,-6], R3(2.54), UP, C.red, 12, q, .55);
+    arc('dG', d.GND, [0,0,-6], RG(5.08), UP, C.black, 10, q, .55);
+    arc('dD', d.DATA, [0,0,-6], H('R','D4'), UP, C.yellow, 15, q, .55);
+    p.legend = [[['dV'], C.red, 'Dây đỏ → 3.3V'], [['dG'], C.black, 'Dây đen → GND'], [['dD'], C.yellow, 'Dây vàng (DATA) → D4']];
+  }
+  p = part('ldr', 'Ánh sáng (Dương)');
+  { const q = p.group, l = buildLdrModule(q, -75, -34);
+    arc('rV', l.VCC, XP, L3(-7.62), UP, C.red, 12, q, .55);
+    arc('rG', l.GND, XP, LG(-7.62), UP, C.black, 10, q, .55);
+    arc('rA', l.AO, XP, H('L','D34'), UP, C.teal, 15, q, .55);
+    p.legend = [[['rV'], C.red, 'VCC → 3.3V'], [['rG'], C.black, 'GND → GND'], [['rA'], C.teal, 'AO → D34 (DO để trống)']];
+  }
+  p = part('rc', 'RC522 (Dương)');
+  { const q = p.group, rc = buildRc522(q, 88, -75);
+    arc('c33', rc['3.3V'], UP, R3(-5.08), UP, C.red, 14, q, .55);
+    arc('cG', rc.GND, UP, RG(-7.62), UP, C.black, 12, q, .55);
+    [['SDA','D5',C.violet],['SCK','D18',C.cyan],['MOSI','D23',C.lime],['MISO','D19',C.pink],['RST','TX2',C.slate]]
+      .forEach(([n,pin,col],i)=>arc('c'+n, rc[n], UP, H('R',pin), UP, col, 18+i*3, q, .55));
+    p.legend = [
+      [['c33'], C.red, '3.3V → 3.3V'], [['cG'], C.black, 'GND → GND'],
+      [['cSDA'], C.violet, 'SDA (SS) → D5'], [['cSCK'], C.cyan, 'SCK → D18'], [['cMOSI'], C.lime, 'MOSI → D23'],
+      [['cMISO'], C.pink, 'MISO → D19'], [['cRST'], C.slate, 'RST → TX2 (GPIO17)'],
+    ];
+  }
+  cur.desc = 'ESP32 cắm tháo rời trên 2 hàng rào cái. Bên cạnh mỗi hàng rào là một header đực 1×15 nối thẳng từng chân ra, cộng các hàng chân nguồn 3.3V, 5V, GND. Mọi module nối vào bằng dây Dupont cái–cái, nên tháo lắp và sửa dễ.';
   cur.steps = [
-    'Cắt 2 thanh hàng rào cái 1×15 từ thanh 1×40.',
-    'Cắm ESP32 vào 2 thanh trước, đặt cả cụm lên phíp rồi mới hàn, để khoảng cách tự đúng 9 bước lỗ.',
-    'Hàn header đực 1×3 (buzzer) và 1×4 (LCD) làm cổng ra.',
-    'Đi dây theo màu như mô hình. Chỗ hai dây chéo nhau dùng dây có vỏ cách điện.',
-    'Rút ESP32 ra, đo thông mạch: 3.3V, 5V và GND không được thông nhau. Đạt rồi mới cắm ESP32 và USB.',
+    'Cắt 2 hàng rào cái 1×15. Cắm ESP32 vào trước, đặt cả cụm lên phíp rồi mới hàn để đúng 9 bước lỗ.',
+    'Hàn 2 header đực 1×15 sát bên ngoài, nối từng cặp chân bằng giọt thiếc (dải bạc trong mô hình).',
+    'Hàn các hàng chân nguồn: 3.3V và GND ở hai bên, 5V ở mép phải.',
+    'Đi dây nguồn theo màu như mô hình. Dây 5V vắt qua dây 3.3V nên phải có vỏ cách điện.',
+    'Rút ESP32 ra, đo thông mạch: 3.3V, 5V, GND không được thông nhau. Đạt rồi mới cắm ESP32.',
+    'Cắm module theo đúng thứ tự đã thử ở breadboard, mỗi lần một module.',
   ];
   cur.notes = [
-    'Phíp là phần chung cả nhóm (03–05/12). Đây chỉ là gợi ý cho phần của bạn, sơ đồ cuối cần cả 3 người thống nhất.',
-    'Thực tế có thể đi dây ở mặt dưới phíp. Mô hình vẽ ở mặt trên cho dễ nhìn.',
+    'Đây là gợi ý bố trí. Phíp là phần chung, nên cả nhóm xem và đồng ý trước khi hàn (theo proposal là 03–05/12).',
+    'Nút và LED nằm trên mạch nhỏ dưới nắp (theo bản vẽ hộp). Điện trở 220Ω hàn sẵn trên mạch nhỏ đó.',
+    'Thực tế có thể đi dây nguồn ở mặt dưới phíp. Mô hình vẽ mặt trên cho dễ nhìn.',
     'Tick "Nhấc ESP32 lên" để thấy dây đi bên dưới board.',
   ];
   cur.views = {
-    'Tổng thể': [[50,160,210],[30,10,-5]],
-    'Từ trên xuống': [[15,270,1],[15,0,0]],
+    'Tổng thể': [[40,250,310],[15,8,0]],
+    'Từ trên xuống': [[10,380,1],[10,0,0]],
     'Cận cảnh phíp': [[0,95,105],[0,8,2]],
-    'Cụm buzzer': [[-45,70,75],[-50,6,0]],
-    'LCD mặt trước': [[115,38,95],[110,20,-15]],
-    'LCD mặt sau': [[50,45,-105],[90,16,-24]],
+    'Bên trái': [[-60,100,100],[-55,5,5]],
+    'RC522': [[60,120,20],[60,8,-60]],
+    'LCD mặt trước': [[125,38,95],[120,20,-15]],
   };
 })();
 
@@ -640,7 +807,7 @@ const STATUS = {
   LOW:   ['on',  'Buzzer KÊU', 'I/O = 0V, transistor trong module dẫn, buzzer kêu. Khớp BUZZER_ON = LOW trong pins.h.'],
   FLOAT: ['maybe', 'Có thể kêu "tách" ngắn', 'Lúc ESP32 vừa khởi động, D25 chưa được cấu hình. Tùy module, buzzer có thể kêu ngắn. Vì vậy timerSetup() phải ghi BUZZER_OFF ngay dòng đầu.'],
 };
-let stage = 1, gpio = 'HIGH', labelsOn = true, soundOn = false, pinned = null, lifted = false, liftY = 0;
+let stage = 1, step = 6, gpio = 'HIGH', labelsOn = true, soundOn = false, pinned = null, lifted = false, liftY = 0;
 const $ = id => document.getElementById(id);
 
 function isShown(o){ for (let p=o; p; p=p.parent) if (!p.visible) return false; return true; }
@@ -650,42 +817,81 @@ const hex = c => '#' + c.toString(16).padStart(6,'0');
 function highlight(ids){
   Object.entries(STAGES[stage].wires).forEach(([id,w])=>{
     const hit = !ids || ids.includes(id);
-    w.mat.transparent = !hit; w.mat.opacity = hit ? 1 : .12;
+    w.mat.transparent = !hit; w.mat.opacity = hit ? 1 : .1;
     w.mat.emissive.setHex(ids && hit ? w.color : 0x000000); w.mat.emissiveIntensity = .35;
     w.mat.needsUpdate = true;
   });
+}
+function visibleParts(){
+  const s = STAGES[stage];
+  return s.stepped ? s.parts.slice(0, step) : s.parts;
+}
+function applyParts(){
+  const s = STAGES[stage], vis = visibleParts();
+  s.parts.forEach(p=>{ p.group.visible = vis.includes(p); });
+}
+function renderLegend(){
+  const lg = $('legend'); lg.innerHTML = ''; pinned = null;
+  const s = STAGES[stage];
+  const parts = s.stepped ? visibleParts().slice().reverse() : visibleParts();
+  parts.forEach(p=>{
+    if (!p.legend.length) return;
+    const head = document.createElement('li'); head.className = 'head'; head.textContent = p.name;
+    const all = p.legend.flatMap(r=>r[0]);
+    head.style.cursor = 'pointer'; head.title = 'Làm nổi cả nhóm dây này';
+    head.addEventListener('mouseenter', ()=>{ if (!pinned) highlight(all); });
+    head.addEventListener('mouseleave', ()=>{ if (!pinned) highlight(null); });
+    lg.appendChild(head);
+    p.legend.forEach(([ids,col,text])=>{
+      const li = document.createElement('li');
+      const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = hex(col);
+      const tx = document.createElement('span'); tx.textContent = text;
+      li.append(sw, tx);
+      li.addEventListener('mouseenter', ()=>{ if (!pinned) highlight(ids); });
+      li.addEventListener('mouseleave', ()=>{ if (!pinned) highlight(null); });
+      li.addEventListener('click', ()=>{
+        const same = pinned === li;
+        lg.querySelectorAll('li').forEach(x=>x.classList.remove('pinned'));
+        pinned = same ? null : li;
+        if (pinned) li.classList.add('pinned');
+        highlight(pinned ? ids : null);
+      });
+      lg.appendChild(li);
+    });
+  });
+  highlight(null);
+}
+function renderStep(){
+  const s = STAGES[stage];
+  $('stepWrap').hidden = !s.stepped;
+  if (!s.stepped) return;
+  const seg = $('stepSeg'); seg.innerHTML = '';
+  s.parts.forEach((p,i)=>{
+    const b = document.createElement('button'); b.textContent = String(i+1); b.title = p.name;
+    b.setAttribute('aria-pressed', String(i+1 === step));
+    b.addEventListener('click', ()=>{ step = i+1; applyParts(); renderStep(); renderLegend(); syncLabels(); });
+    seg.appendChild(b);
+  });
+  const p = s.parts[step-1];
+  const box = $('stepBox'); box.innerHTML = '';
+  const b = document.createElement('b'); b.textContent = 'Bước ' + p.name + (step < s.parts.length ? '' : ' (đủ mạch)');
+  const t = document.createElement('div'); t.textContent = 'Thử: ' + p.test;
+  box.append(b, t);
 }
 function renderPanel(){
   const s = STAGES[stage];
   $('desc').textContent = s.desc;
   const st = $('steps'); st.innerHTML = '';
-  s.steps.forEach(t=>{ const li = document.createElement('li'); li.textContent = t; st.appendChild(li); });
+  (s.steps||[]).forEach(t=>{ const li = document.createElement('li'); li.textContent = t; st.appendChild(li); });
   const nt = $('notes'); nt.innerHTML = '';
   s.notes.forEach(t=>{ const li = document.createElement('li'); li.textContent = t; nt.appendChild(li); });
-  $('liftRow').hidden = stage !== 3;
-  const lg = $('legend'); lg.innerHTML = ''; pinned = null;
-  s.legend.forEach(([ids,col,text])=>{
-    const li = document.createElement('li');
-    const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = hex(col);
-    const tx = document.createElement('span'); tx.textContent = text;
-    li.append(sw, tx);
-    li.addEventListener('mouseenter', ()=>{ if (!pinned) highlight(ids); });
-    li.addEventListener('mouseleave', ()=>{ if (!pinned) highlight(null); });
-    li.addEventListener('click', ()=>{
-      const same = pinned === li;
-      lg.querySelectorAll('li').forEach(x=>x.classList.remove('pinned'));
-      pinned = same ? null : li;
-      if (pinned) li.classList.add('pinned');
-      highlight(pinned ? ids : null);
-    });
-    lg.appendChild(li);
-  });
+  $('liftRow').hidden = stage !== 2;
   const vw = $('views'); vw.innerHTML = '';
   Object.keys(s.views).forEach(name=>{
     const b = document.createElement('button'); b.textContent = name;
     b.addEventListener('click', ()=>goView(name)); vw.appendChild(b);
   });
-  highlight(null);
+  renderStep(); renderLegend();
 }
 function renderStatus(){
   const [kind, head, text] = STATUS[gpio];
@@ -705,10 +911,9 @@ function renderStatus(){
 function setStage(n){
   stage = n;
   Object.entries(STAGES).forEach(([k,s])=>{ s.group.visible = Number(k) === n; });
-  renderPanel(); syncLabels(); goView('Tổng thể');
+  applyParts(); renderPanel(); syncLabels(); goView('Tổng thể');
 }
 
-// sound
 let actx = null, gain = null;
 function setSound(on){
   if (on && !actx){
@@ -738,7 +943,6 @@ $('collapse').addEventListener('click', e=>{
   e.target.textContent = c ? 'Mở rộng' : 'Thu gọn'; e.target.setAttribute('aria-expanded', String(!c));
 });
 
-// camera
 let tween = null;
 function goView(name, instant){
   const v = STAGES[stage].views[name]; if (!v) return;
@@ -757,7 +961,7 @@ function resize(){
 window.addEventListener('resize', resize);
 resize();
 Object.entries(STAGES).forEach(([k,s])=>{ s.group.visible = Number(k) === 1; });
-renderPanel(); renderStatus(); syncLabels(); goView('Tổng thể', true);
+applyParts(); renderPanel(); renderStatus(); syncLabels(); goView('Tổng thể', true);
 
 const clock = new THREE.Clock();
 function loop(){
@@ -767,11 +971,10 @@ function loop(){
     camera.position.lerpVectors(tween.p0, tween.p1, e); controls.target.lerpVectors(tween.t0, tween.t1, e);
     if (k >= 1) tween = null;
   }
-  const esp = STAGES[3].esp;
   liftY += ((lifted ? 40 : 0) - liftY) * Math.min(1, dt*6);
-  esp.position.y = liftY;
+  STAGES[2].esp.position.y = liftY;
   STAGES[stage].rings.forEach((r,i)=>{
-    if (!r.visible) return;
+    if (!isShown(r)) return;
     const k = ((now/900) + (i%3)/3) % 1;
     r.scale.setScalar(1 + k*1.6); r.position.y = r.userData.baseY + k*6; r.material.opacity = (1-k)*.7;
   });
