@@ -1,16 +1,17 @@
-# Study Station (Trạm góc học tập)
+# Study Station (Trạm học tập Pomodoro)
 
 University IoT project. An ESP32 box sits on a study desk. Its sensors send data over
-MQTT to our own web app (no Node-RED), and the web app sends commands back to the ESP32.
+MQTT to a **Node-RED backend** (flow processing, REST API, WebSocket, and **Supabase Cloud PostgreSQL** persistence),
+while the **custom Web UI** is built separately using standard web technologies (**HTML/CSS/JS**).
 
-```
-ESP32 ──MQTT──▶ Mosquitto ──MQTT──▶ backend (Express + Socket.IO) ──▶ MongoDB Atlas
-  ▲                                     │  ▲
-  └──────────────MQTT───────────────────┘  └──Socket.IO──▶ frontend (React)
+```text
+ESP32 ──MQTT──▶ Mosquitto ──MQTT──▶ Node-RED Backend (flows + REST API + WS) ──HTTPS/REST──▶ Supabase PostgreSQL
+  ▲                                        │                       ▲
+  └──────────────────MQTT──────────────────┘                       │
+                                           └───REST + WebSocket────┴──▶ Custom Web UI (HTML/CSS/JS)
 ```
 
-> This repository is a **scaffold**. Every flow is a stub marked `TODO(<handle>)`.
-> Each member implements their own flows. See [CONTRIBUTING.md](CONTRIBUTING.md).
+> Each member implements their own flows on their branch. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Team
 
@@ -25,49 +26,47 @@ marks their files (`Owner: <handle>`) and stubs (`TODO(<handle>)`).
 
 ## Repository layout
 
-```
+```text
 firmware/   ESP32 DevKit V1, PlatformIO, Arduino framework
-backend/    Node.js + Express + MQTT.js + Socket.IO + Mongoose
-frontend/   React + TypeScript + Vite + Socket.IO client
-docs/       topics.md: every MQTT topic and Socket.IO event
+nodered/    Node-RED backend flows (flows_*.json), pure JS logic/tests, Supabase SQL schema
+web/        Custom Web UI in plain HTML/CSS/JS (v3 Focus Grid, connects to Node-RED WS & REST API)
+docs/       topics.md: MQTT, WebSocket & REST API contracts, Wireframe/, prototype/, design/
 mosquitto/  local broker config for docker-compose
+proposal/   official LaTeX project proposal (main.tex, sections/)
 ```
+
+*(Note: `backend/` and `frontend/src/` are legacy Express/React scaffolds from an earlier draft. The planned frontend uses standard HTML/CSS/JS matching `docs/prototype/` and `frontend/prototype/`.)*
 
 ## Flows
 
-Full payload details: [docs/topics.md](docs/topics.md).
+Full payload and API details: [docs/topics.md](docs/topics.md).
 
-| Flow | Owner | Devices | Topic | JSON | Firmware | Backend | Frontend |
-|---|---|---|---|---|---|---|---|
-| DHT | minh | DHT22 | `study/dht` (ESP32 → web) | `{"temp": number, "hum": number}` | `src/flows/dht_flow.*` | `src/flows/dht.flow.ts` | `src/flows/DhtPanel.tsx` |
-| Light | duong | LDR (analog) | `study/light` (ESP32 → web) | `{"raw": number, "level": string}` | `src/flows/light_flow.*` | `src/flows/light.flow.ts` | `src/flows/LightPanel.tsx` |
-| RFID sessions | duong | RC522 | `study/rfid` (ESP32 → web) | `{"uid": string, "action": "start"\|"stop"}` | `src/flows/rfid_flow.*` | `src/flows/rfid.flow.ts` | `src/flows/RfidPanel.tsx` |
-| Focus | duong | button, red LED | none (local on ESP32) | none | `src/flows/focus_flow.*` | none | none |
-| Timer | hao | active buzzer | `study/timer` (web → ESP32) | `{"minutes": number}` | `src/flows/timer_flow.*` | `src/flows/timer.flow.ts` | `src/flows/TimerForm.tsx` |
-| LCD | hao | LCD1602 I2C | `study/lcd` (web → ESP32) | `{"text": string}` | `src/flows/lcd_flow.*` | `src/flows/lcd.flow.ts` | `src/flows/LcdForm.tsx` |
+| Flow | Owner | Devices | Topic | JSON | Firmware | Node-RED Backend & Web UI |
+|---|---|---|---|---|---|---|
+| DHT | minh | DHT22 | `study/dht` (ESP32 → Node-RED) | `{"temp": number, "hum": number}` | `src/flows/dht_flow.*` | `nodered/flows_minh.json` (`/ws/telemetry`, `/api/history`, `/api/insights`) |
+| Light | duong | LDR (analog) | `study/light` (ESP32 → Node-RED) | `{"raw": number, "level": string}` | `src/flows/light_flow.*` | WebSocket `"light"` + Web UI Light meter/alert |
+| RFID sessions | duong | RC522 | `study/rfid` (ESP32 → Node-RED) | `{"uid": string, "action": "start"\|"stop"}` | `src/flows/rfid_flow.*` | WebSocket `"rfid"` + Supabase `study_sessions` + Web UI |
+| Focus | duong | button, red LED | `study/focus` (ESP32 → Node-RED) | `{"status": "busy"\|"idle"}` | `src/flows/focus_flow.*` | WebSocket `"focus"` + Web UI Focus indicator |
+| Timer | hao | active buzzer | `study/timer` (Node-RED → ESP32) | `{"minutes": number}` | `src/flows/timer_flow.*` | `POST /api/timer` + Web UI Timer controls |
+| LCD | hao | LCD1602 I2C | `study/lcd` (Node-RED → ESP32) | `{"text": string}` | `src/flows/lcd_flow.*` | `POST /api/lcd` + Web UI LCD composer |
 
 Advanced goals:
 
-- **minh**: time-series storage, chart, own analysis model.
-- **duong**: RFID study sessions, button → red LED, Telegram alert
-  (`backend/src/notify/telegram.ts`), weekly email (`backend/src/notify/email.ts`).
-- **hao**: own website, register/login with the database (`backend/src/auth/`,
-  `frontend/src/auth/`), web text → LCD.
+- **minh**: Supabase time-series storage (`sensor_data`, `study_sessions`), 24h chart & stats (YC4, YC5), optimal study condition analysis model (YC11).
+- **duong**: RFID study sessions, button → red LED (YC1), LDR light alert (YC2), Telegram alert (YC6), weekly email backup (YC7).
+- **hao**: LCD1602 I2C Vietnamese text (YC3), account authentication with Supabase `bcrypt` (YC9), ESP32 SoftAP Wi-Fi provisioning server (YC12).
 
 ### Shared foundation
 
 | Part | Owner | Files |
 |---|---|---|
 | WiFi + MQTT connect, auto-reconnect | duong | `firmware/src/net/net.*` |
-| Broker connection | minh | `backend/src/mqtt/client.ts` |
-| MongoDB connection | minh | `backend/src/db/connect.ts` |
-| Server, Socket.IO, auth routes | hao | `backend/src/server.ts`, `backend/src/socket.ts`, `backend/src/auth/` |
-| Frontend layout | hao | `frontend/src/App.tsx`, `frontend/src/layout/`, `frontend/src/socket.ts` |
-| Pin map, topics, `main.cpp`, flow registry | everyone, via PR | `firmware/include/pins.h`, `firmware/include/topics.h`, `firmware/src/main.cpp`, `backend/src/topics.ts`, `backend/src/flows/index.ts` |
+| Supabase schema (`sensor_data`, `study_sessions`) | minh | `nodered/supabase_schema.sql` |
+| Pin map, topics, `main.cpp` | everyone, via PR | `firmware/include/pins.h`, `firmware/include/topics.h`, `firmware/src/main.cpp`, `docs/topics.md` |
 
 ## Pin map (ESP32 DevKit V1)
 
-This is a **proposed** map and can change. Source of truth: `firmware/include/pins.h`.
+Source of truth: `firmware/include/pins.h`.
 
 | Device | Pin(s) | Notes |
 |---|---|---|
@@ -81,8 +80,7 @@ This is a **proposed** map and can change. Source of truth: `firmware/include/pi
 
 ## Running locally
 
-Requirements: Docker, Node.js ≥ 20.6, PlatformIO (VS Code extension or CLI),
-a MongoDB Atlas cluster.
+Requirements: Docker, Node.js ≥ 20.6, Node-RED (core only — no Dashboard 2.0 plugin needed), PlatformIO (VS Code extension or CLI), and a Supabase project.
 
 ### 1. Broker
 
@@ -90,24 +88,31 @@ a MongoDB Atlas cluster.
 docker compose up -d          # Mosquitto on port 1883
 ```
 
-### 2. Backend
+### 2. Supabase
+
+Run [nodered/supabase_schema.sql](nodered/supabase_schema.sql) in your Supabase SQL Editor.
+
+### 3. Node-RED Backend
 
 ```bash
-cd backend
-cp .env.example .env          # fill in MONGODB_URI etc.
-npm install
-npm run dev                   # http://localhost:3000
+npm install -g node-red
+# Copy nodered/.env.example to nodered/.env and set SUPABASE_URL and SUPABASE_KEY, then start Node-RED:
+node-red
 ```
 
-### 3. Frontend
+Import `nodered/flows_minh.json` in Node-RED (`http://localhost:1880`). This exposes:
+- WebSocket: `ws://localhost:1880/ws/telemetry`
+- REST API: `GET /api/dht/latest`, `GET /api/history`, `GET /api/insights`
+
+### 4. Web UI (HTML/CSS/JS)
 
 ```bash
-cd frontend
-npm install
-npm run dev                   # http://localhost:5173 (proxies /api and Socket.IO to :3000)
+python -m http.server 5500 -d web    # or: npx serve web
 ```
 
-### 4. Firmware
+Open `http://localhost:5500` in your browser (connects automatically to Node-RED at `http://localhost:1880`).
+
+### 5. Firmware
 
 ```bash
 cd firmware
@@ -124,13 +129,3 @@ To watch MQTT traffic while debugging:
 ```bash
 docker exec -it study-station-mosquitto mosquitto_sub -t 'study/#' -v
 ```
-
-## Pending dependencies
-
-Not added yet. Each needs team approval before it goes into `package.json` /
-`platformio.ini`. Candidates:
-
-- Firmware: MQTT client, DHT22 driver, MFRC522 driver, LCD1602 I2C driver, JSON library.
-- Backend: password hashing and session/token library (auth), SMTP library (email),
-  scheduler (weekly email). Telegram can use plain `fetch` with no library.
-- Frontend: chart library, router.
