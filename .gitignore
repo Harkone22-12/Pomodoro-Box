@@ -1,4 +1,7 @@
-# PlatformIO
+# Test & scratch
+scratch/
+.playwright-mcp/
+
 .pio/
 firmware/.vscode/
 

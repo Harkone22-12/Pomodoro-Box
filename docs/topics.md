@@ -16,7 +16,7 @@ All payloads are JSON objects encoded as UTF-8.
 | `study/timer` | Node-RED → ESP32 | Node-RED (timer flow) | ESP32 `timer_flow` | `{"minutes": number}` | hao |
 | `study/lcd` | Node-RED → ESP32 | Node-RED (lcd flow) | ESP32 `lcd_flow` | `{"text": string}` | hao |
 
-The focus flow (button → red LED) runs on the ESP32 and publishes `study/focus` to sync status with Node-RED Dashboard 2.0.
+The focus flow (button → red LED) runs on the ESP32 and publishes `study/focus` to sync status with the custom Web UI via Node-RED.
 
 ## Field notes
 
@@ -32,8 +32,27 @@ The focus flow (button → red LED) runs on the ESP32 and publishes `study/focus
 - Command topics (`study/timer`, `study/lcd`): QoS 1, **not retained**. A retained
   timer command would fire again every time the ESP32 reconnects.
 
-## Node-RED Dashboard 2.0 UI sync
+## Node-RED Backend ↔ Custom Web UI contract
 
-Node-RED Dashboard 2.0 (`@flowfuse/node-red-dashboard`) pushes state updates directly
-from Node-RED flows to the browser over its built-in Socket.IO channel on `/dashboard`.
-No custom backend REST API or manual Socket.IO event contract is required.
+Node-RED serves **only as the backend** (no Node-RED Dashboard 2.0 UI). The custom Web UI
+(built with standard HTML/CSS/JS) communicates with Node-RED over WebSocket and REST API.
+
+### WebSocket (`ws://<host>:1880/ws/telemetry`)
+
+| Message `type` | Direction | `data` payload | Owner |
+|---|---|---|---|
+| `"dht"` | Node-RED → Web UI | `{"temp": number, "hum": number, "ts": string}` | minh |
+| `"light"` | Node-RED → Web UI | `{"raw": number, "level": string, "ts": string}` | duong |
+| `"rfid"` | Node-RED → Web UI | `{"uid": string, "action": "start" \| "stop", "ts": string}` | duong |
+| `"focus"` | Node-RED → Web UI | `{"status": "busy" \| "idle", "ts": string}` | duong |
+
+### REST API (`http://<host>:1880/api/...`)
+
+| Endpoint | Method | Purpose | Owner |
+|---|---|---|---|
+| `/api/dht/latest` | `GET` | Latest cached DHT22 reading (`{"temp", "hum", "ts"}`) | minh |
+| `/api/history?hours=24` | `GET` | 24h `sensor_data` summary stats & time-series points | minh |
+| `/api/insights?tz=7` | `GET` | YC11 optimal study condition analysis from `study_sessions` | minh |
+| `/api/timer`, `/api/lcd` | `POST` | Publish Pomodoro timer & LCD text commands to MQTT | hao |
+| `/api/auth/login`, `/api/auth/register` | `POST` | Account auth (`users` table, `bcrypt` + session token) | hao |
+| `/api/sessions/rate`, `/api/logs`, `/api/settings/*`, `/api/devices`, `/api/cards` | `GET`/`POST`/`PUT` | Session rating, logs, alert/Pomodoro settings, RFID cards | duong / hao |
