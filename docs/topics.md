@@ -1,21 +1,22 @@
 # MQTT topics
 
-Single source of truth for topics and payloads. Code copies live in
-`firmware/include/topics.h` and `backend/src/topics.ts`. If you change a topic,
-change all three in the same pull request, and get it reviewed by all members.
+Single source of truth for topics and payloads. Firmware constants live in
+`firmware/include/topics.h`, and Node-RED flows subscribe/publish to these exact topics
+(e.g., `nodered/flows_minh.json`). If you change a topic, update `docs/topics.md`,
+`firmware/include/topics.h`, and the corresponding Node-RED flow in the same pull request.
 
 All payloads are JSON objects encoded as UTF-8.
 
 | Topic | Direction | Publisher | Subscriber | Payload | Owner |
 |---|---|---|---|---|---|
-| `study/dht` | ESP32 → web | ESP32 `dht_flow` | backend `dht.flow.ts` | `{"temp": number, "hum": number}` | minh |
-| `study/light` | ESP32 → web | ESP32 `light_flow` | backend `light.flow.ts` | `{"raw": number, "level": string}` | duong |
-| `study/rfid` | ESP32 → web | ESP32 `rfid_flow` | backend `rfid.flow.ts` | `{"uid": string, "action": "start" \| "stop"}` | duong |
-| `study/focus` | ESP32 → web | ESP32 `focus_flow` | backend `focus.flow.ts` | `{"status": "busy" \| "idle"}` | duong |
-| `study/timer` | web → ESP32 | backend `timer.flow.ts` | ESP32 `timer_flow` | `{"minutes": number}` | hao |
-| `study/lcd` | web → ESP32 | backend `lcd.flow.ts` | ESP32 `lcd_flow` | `{"text": string}` | hao |
+| `study/dht` | ESP32 → Node-RED | ESP32 `dht_flow` | Node-RED (`flows_minh.json`) | `{"temp": number, "hum": number}` | minh |
+| `study/light` | ESP32 → Node-RED | ESP32 `light_flow` | Node-RED (light flow) | `{"raw": number, "level": string}` | duong |
+| `study/rfid` | ESP32 → Node-RED | ESP32 `rfid_flow` | Node-RED (rfid flow) | `{"uid": string, "action": "start" \| "stop"}` | duong |
+| `study/focus` | ESP32 → Node-RED | ESP32 `focus_flow` | Node-RED (focus flow) | `{"status": "busy" \| "idle"}` | duong |
+| `study/timer` | Node-RED → ESP32 | Node-RED (timer flow) | ESP32 `timer_flow` | `{"minutes": number}` | hao |
+| `study/lcd` | Node-RED → ESP32 | Node-RED (lcd flow) | ESP32 `lcd_flow` | `{"text": string}` | hao |
 
-The focus flow (button → red LED) runs on the ESP32 and publishes `study/focus` to sync status with the web dashboard.
+The focus flow (button → red LED) runs on the ESP32 and publishes `study/focus` to sync status with the custom Web UI via Node-RED.
 
 ## Field notes
 
@@ -31,14 +32,27 @@ The focus flow (button → red LED) runs on the ESP32 and publishes `study/focus
 - Command topics (`study/timer`, `study/lcd`): QoS 1, **not retained**. A retained
   timer command would fire again every time the ESP32 reconnects.
 
-## Socket.IO events (backend ↔ browser)
+## Node-RED Backend ↔ Custom Web UI contract
 
-These names are a proposal; the owner of each flow can rename theirs, but must update this table.
+Node-RED serves **only as the backend** (no Node-RED Dashboard 2.0 UI). The custom Web UI
+(built with standard HTML/CSS/JS) communicates with Node-RED over WebSocket and REST API.
 
-| Event | Direction | Payload | Owner |
+### WebSocket (`ws://<host>:1880/ws/telemetry`)
+
+| Message `type` | Direction | `data` payload | Owner |
 |---|---|---|---|
-| `dht` | server → client | same as `study/dht` (+ timestamp) | minh |
-| `light` | server → client | same as `study/light` (+ timestamp) | duong |
-| `rfid` | server → client | same as `study/rfid` (+ timestamp) | duong |
-| `timer:set` | client → server | `{"minutes": number}` | hao |
-| `lcd:set` | client → server | `{"text": string}` | hao |
+| `"dht"` | Node-RED → Web UI | `{"temp": number, "hum": number, "ts": string}` | minh |
+| `"light"` | Node-RED → Web UI | `{"raw": number, "level": string, "ts": string}` | duong |
+| `"rfid"` | Node-RED → Web UI | `{"uid": string, "action": "start" \| "stop", "ts": string}` | duong |
+| `"focus"` | Node-RED → Web UI | `{"status": "busy" \| "idle", "ts": string}` | duong |
+
+### REST API (`http://<host>:1880/api/...`)
+
+| Endpoint | Method | Purpose | Owner |
+|---|---|---|---|
+| `/api/dht/latest` | `GET` | Latest cached DHT22 reading (`{"temp", "hum", "ts"}`) | minh |
+| `/api/history?hours=24` | `GET` | 24h `sensor_data` summary stats & time-series points | minh |
+| `/api/insights?tz=7` | `GET` | YC11 optimal study condition analysis from `study_sessions` | minh |
+| `/api/timer`, `/api/lcd` | `POST` | Publish Pomodoro timer & LCD text commands to MQTT | hao |
+| `/api/auth/login`, `/api/auth/register` | `POST` | Account auth (`users` table, `bcrypt` + session token) | hao |
+| `/api/sessions/rate`, `/api/logs`, `/api/settings/*`, `/api/devices`, `/api/cards` | `GET`/`POST`/`PUT` | Session rating, logs, alert/Pomodoro settings, RFID cards | duong / hao |
