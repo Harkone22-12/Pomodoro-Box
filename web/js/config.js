@@ -11,5 +11,6 @@ export const CONFIG = {
     TEMP_HOT: 30,
     HUM_LOW: 40,
     HUM_HIGH: 75,
+    LIGHT_LOW_ADC: 1200,
   },
 };

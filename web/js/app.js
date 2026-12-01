@@ -4,6 +4,10 @@ import { createTelemetryClient } from "./ws_client.js";
 import { initDhtLive } from "./dht_live.js";
 import { initHistoryView } from "./history_view.js";
 import { initInsightsView } from "./insights_view.js";
+import { initLightLive } from "./light_live.js";
+import { initRfidFocusView } from "./rfid_focus_view.js";
+import { initLogsAndSessionsView } from "./logs_sessions_view.js";
+import { initDuongSettingsView } from "./duong_settings_view.js";
 
 const PAGES = {
   "tong-quan": { title: "Tổng quan", sub: "Bàn học của bạn theo thời gian thực" },
@@ -77,7 +81,11 @@ wireSettingsTabs();
 window.addEventListener("hashchange", renderRoute);
 renderRoute();
 
-const ctx = { config: CONFIG, client, markPacket: () => { lastPacketAt = Date.now(); } };
+const ctx = { config: CONFIG, client, markPacket: () => { lastPacketAt = Date.now(); updateLastMsgTimer(); } };
 initDhtLive(ctx);
 initHistoryView(ctx);
 initInsightsView(ctx);
+initLightLive(ctx);
+initRfidFocusView(ctx);
+initLogsAndSessionsView(ctx);
+initDuongSettingsView(ctx);
