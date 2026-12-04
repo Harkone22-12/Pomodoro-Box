@@ -21,8 +21,8 @@ The focus flow (button → red LED) runs on the ESP32 and publishes `study/focus
 ## Field notes
 
 - `temp`: °C, `hum`: % relative humidity.
-- `raw`: ADC reading 0–4095 (12-bit). `level`: label values to be chosen by duong. Write them here once decided.
-- `uid`: card UID as a hex string. Agree on the format (upper/lower case, separators) and write it here.
+- `raw`: ADC reading 0–4095 (12-bit). `level`: `"low"` (`raw < 1200`, ~`< 300 lux`), `"ok"` (`1200 <= raw < 2800`), `"bright"` (`raw >= 2800`).
+- `uid`: card UID as an uppercase hex string without separators (e.g., `"A1B2C3D4"`).
 - `minutes`: a positive number. Valid range to be chosen by hao.
 - `text`: the LCD1602 shows 2 × 16 characters. Decide how longer text is handled.
 
@@ -42,9 +42,11 @@ Node-RED serves **only as the backend** (no Node-RED Dashboard 2.0 UI). The cust
 | Message `type` | Direction | `data` payload | Owner |
 |---|---|---|---|
 | `"dht"` | Node-RED → Web UI | `{"temp": number, "hum": number, "ts": string}` | minh |
-| `"light"` | Node-RED → Web UI | `{"raw": number, "level": string, "ts": string}` | duong |
-| `"rfid"` | Node-RED → Web UI | `{"uid": string, "action": "start" \| "stop", "ts": string}` | duong |
+| `"light"` | Node-RED → Web UI | `{"raw": number, "level": "low" \| "ok" \| "bright", "isLow": boolean, "threshold": number, "ts": string}` | duong |
+| `"rfid"` | Node-RED → Web UI | `{"uid": string, "action": "start" \| "stop", "authorized": boolean, "sessionId"?: number, "startedAt"?: string, "endedAt"?: string, "durationMin"?: number, "ts": string}` | duong |
 | `"focus"` | Node-RED → Web UI | `{"status": "busy" \| "idle", "ts": string}` | duong |
+| `"alert"` | Node-RED → Web UI | `{"kind": "telegram_break", "elapsedMin": number, "limitMin": number, "uid": string, "sentAt": string, "message": string}` | duong |
+| `"log"` | Node-RED → Web UI | `{"channel": string, "content": string, "status": string, "created_at": string}` | duong |
 
 ### REST API (`http://<host>:1880/api/...`)
 
@@ -55,4 +57,10 @@ Node-RED serves **only as the backend** (no Node-RED Dashboard 2.0 UI). The cust
 | `/api/insights?tz=7` | `GET` | YC11 optimal study condition analysis from `study_sessions` | minh |
 | `/api/timer`, `/api/lcd` | `POST` | Publish Pomodoro timer & LCD text commands to MQTT | hao |
 | `/api/auth/login`, `/api/auth/register` | `POST` | Account auth (`users` table, `bcrypt` + session token) | hao |
-| `/api/sessions/rate`, `/api/logs`, `/api/settings/*`, `/api/devices`, `/api/cards` | `GET`/`POST`/`PUT` | Session rating, logs, alert/Pomodoro settings, RFID cards | duong / hao |
+| `/api/duong/state` | `GET` | Cached light, focus, active/completed RFID session & alert settings (`flows_duong.json`) | duong |
+| `/api/rfid/simulate`, `/api/sessions`, `/api/sessions/rate` | `GET`/`POST` | Simulate RFID tap, list recent `study_sessions`, save focus rating (1–5) | duong |
+| `/api/logs` | `GET` | Recent MQTT / Telegram / Email event logs (`event_logs`) | duong |
+| `/api/settings/alerts` | `GET`/`PUT` | Telegram (>60m), weekly Gmail SMTP, and light/temp alert thresholds | duong |
+| `/api/cards`, `/api/cards/:uid` | `GET`/`POST`/`DELETE` | Manage authorized RFID cards (`rfid_cards`) | duong |
+| `/api/alerts/telegram/test`, `/api/reports/weekly/preview`, `/api/reports/weekly/send` | `GET`/`POST` | Test Telegram Bot (YC6) and preview/send weekly Gmail SMTP report (YC7) | duong |
+| `/api/settings/pomodoro`, `/api/devices` | `GET`/`PUT` | Pomodoro cycle configuration & ESP32 SoftAP status | hao |

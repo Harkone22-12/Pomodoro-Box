@@ -1,9 +1,9 @@
 #pragma once
 #include <Arduino.h>
 
-// Focus button -> red LED. Local on the ESP32 only, no MQTT.
+// Focus button (GPIO27, external interrupt + 50ms debounce) -> red LED (GPIO26)
+// and sync state to MQTT study/focus {"status": "busy"|"idle"}.
 // Owner: duong
 
 void focusSetup();
 void focusLoop();
-

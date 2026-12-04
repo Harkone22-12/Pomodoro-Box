@@ -22,6 +22,12 @@
       <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></symbol>
       <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
       <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></symbol>
+      <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18v.5"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></symbol>
+      <symbol id="i-face-low" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 16s1.5-2 4-2 4 2 4 2M9 9.5h.01M15 9.5h.01"/></symbol>
+      <symbol id="i-face-mid" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 15h8M9 9.5h.01M15 9.5h.01"/></symbol>
+      <symbol id="i-face-high" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9.5h.01M15 9.5h.01"/></symbol>
     </defs>
   </svg>
 
@@ -116,12 +122,16 @@
           <div class="tile wide">
             <span class="k"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg>Mức sáng</span>
             <span class="v"><span id="light-raw">--</span><small> / 4095</small></span>
-            <span class="small"><b id="light-state">Chờ dữ liệu (Dương)</b></span>
+            <span class="small"><b id="light-state">Chờ dữ liệu</b></span>
             <div id="light-meter" class="meter" aria-label="Thước đo mức sáng">
               <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
             </div>
-            <span class="xs muted">Ngưỡng thiếu sáng: 1200 ADC (~300 lux)</span>
+            <span id="light-threshold-text" class="xs muted">Ngưỡng thiếu sáng: 1200 ADC (~300 lux)</span>
           </div>
+        </div>
+        <div id="light-low-alert" class="alert" role="status" hidden>
+          <svg class="ico" aria-hidden="true"><use href="#i-warn"/></svg>
+          <span><b>Cảnh báo thiếu sáng (&lt;300 lux).</b> Hãy bật thêm đèn bàn để bảo vệ thị lực khi học.</span>
         </div>
         <div class="note">
           <svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>
@@ -130,8 +140,39 @@
       </section>
 
       <section class="card s4 t6">
-        <header><h2>Phiên quẹt thẻ</h2><span class="xs muted">Phần việc: Dương</span></header>
-        <p class="small muted">Đang chờ tích hợp luồng <code>study/rfid</code> và <code>study/focus</code> của Dương.</p>
+        <header><h2>Phiên quẹt thẻ</h2><span class="xs muted">RFID · LED · Telegram</span></header>
+        <div class="row" style="justify-content:space-between">
+          <span id="rfid-status-badge" class="badge off"><span class="dot"></span>Chờ quẹt thẻ</span>
+          <span id="rfid-led-text" class="xs muted">LED đỏ trên hộp đang tắt</span>
+        </div>
+        <div>
+          <div id="rfid-elapsed-clock" class="mono" style="font-size:40px;font-weight:600;line-height:1.1">00:00</div>
+          <div id="rfid-session-meta" class="small muted">Quẹt thẻ RFID lên hộp hoặc bấm mô phỏng để mở phiên học.</div>
+        </div>
+        <div id="rfid-telegram-alert" class="alert" role="status" hidden>
+          <svg class="ico" aria-hidden="true"><use href="#i-warn"/></svg>
+          <span id="rfid-telegram-alert-text"></span>
+        </div>
+        <div id="rfid-unauth-alert" class="alert" role="alert" hidden>
+          <svg class="ico" aria-hidden="true"><use href="#i-warn"/></svg>
+          <span id="rfid-unauth-text"></span>
+        </div>
+        <div id="rfid-rate-panel" class="rate" role="group" aria-label="Đánh giá phiên học vừa xong" hidden>
+          <div>
+            <div class="lab">Phiên vừa rồi thế nào?</div>
+            <div class="help">Chạm một lần là lưu vào Supabase, không cần bấm gửi.</div>
+          </div>
+          <div class="rate-opts">
+            <button type="button" class="rate-btn" data-rate-value="2"><svg class="ico" aria-hidden="true"><use href="#i-face-low"/></svg>Mất tập trung</button>
+            <button type="button" class="rate-btn" data-rate-value="3"><svg class="ico" aria-hidden="true"><use href="#i-face-mid"/></svg>Tạm ổn</button>
+            <button type="button" class="rate-btn" data-rate-value="5"><svg class="ico" aria-hidden="true"><use href="#i-face-high"/></svg>Tập trung tốt</button>
+          </div>
+          <div class="row" style="justify-content:space-between">
+            <button id="btn-rate-skip" type="button" class="btn ghost small">Bỏ qua</button>
+            <span id="rfid-rate-feedback" class="xs muted"></span>
+          </div>
+        </div>
+        <button id="btn-rfid-sim" type="button" class="btn push">Mô phỏng quẹt thẻ để bắt đầu</button>
       </section>
 
       <section class="card s4 t6">
@@ -165,8 +206,14 @@
         <p class="small muted">Khối gửi lời nhắc <code>POST /api/lcd</code> do Hào phụ trách.</p>
       </section>
       <section class="card s12">
-        <header><h2>Nhật ký lệnh và sự kiện</h2><span class="xs muted">TODO(duong)</span></header>
-        <p class="small muted">Bảng nhật ký sự kiện MQTT / Telegram do Dương &amp; nhóm tích hợp.</p>
+        <header><h2>Nhật ký lệnh và sự kiện</h2><span class="xs muted">GET /api/logs · MQTT / Telegram / Email</span></header>
+        <table class="stack">
+          <thead>
+            <tr><th>Thời điểm</th><th>Kênh</th><th>Nội dung</th><th>Trạng thái</th></tr>
+          </thead>
+          <tbody id="logs-tbody"></tbody>
+        </table>
+        <p id="logs-empty" class="xs muted">Chưa có sự kiện nào được ghi nhận trong phiên chạy hiện tại.</p>
       </section>
     </section>
 
@@ -235,8 +282,14 @@
       </section>
 
       <section class="card s12">
-        <header><h2>Các phiên học gần đây</h2><span class="xs muted">Dương (RFID) &amp; Minh (Supabase)</span></header>
-        <p class="small muted">Bảng chi tiết phiên quẹt thẻ RFID sẽ hiển thị khi luồng <code>study/rfid</code> ghi dữ liệu vào <code>study_sessions</code>.</p>
+        <header><h2>Các phiên học gần đây</h2><span class="xs muted">GET /api/sessions · study_sessions</span></header>
+        <table class="stack">
+          <thead>
+            <tr><th>Ngày</th><th>Bắt đầu → Kết thúc</th><th>Thời lượng</th><th>Mã thẻ</th><th>Nhiệt độ TB</th><th>Ánh sáng</th><th>Đánh giá</th></tr>
+          </thead>
+          <tbody id="sessions-tbody"></tbody>
+        </table>
+        <p id="sessions-empty" class="xs muted">Chưa có phiên quẹt thẻ RFID nào được lưu.</p>
       </section>
     </section>
 
@@ -244,9 +297,10 @@
     <section data-page="cai-dat" hidden>
       <div class="seg" role="tablist" style="margin-bottom:16px">
         <button type="button" role="tab" data-settings-tab="ket-noi" aria-selected="true">Kết nối Backend</button>
+        <button type="button" role="tab" data-settings-tab="canh-bao" aria-selected="false">Cảnh báo (Dương)</button>
+        <button type="button" role="tab" data-settings-tab="thiet-bi" aria-selected="false">Thiết bị &amp; Thẻ (Dương/Hào)</button>
         <button type="button" role="tab" data-settings-tab="tai-khoan" aria-selected="false">Tài khoản (Hào)</button>
         <button type="button" role="tab" data-settings-tab="pomodoro" aria-selected="false">Pomodoro (Hào)</button>
-        <button type="button" role="tab" data-settings-tab="thiet-bi" aria-selected="false">Thiết bị &amp; Thẻ (Dương/Hào)</button>
       </div>
 
       <div data-settings-panel="ket-noi" class="grid">
@@ -260,14 +314,126 @@
         </section>
       </div>
 
+      <div data-settings-panel="canh-bao" class="grid" hidden>
+        <section class="card s6 t12">
+          <header><h2>Nhắc nghỉ qua Telegram</h2><span class="xs muted">ID 9 · YC6</span></header>
+          <div class="setrow">
+            <div>
+              <div class="lab">Bật nhắc nghỉ Telegram</div>
+              <div class="help">Bot gửi tin khi bạn ngồi học liên tục vượt ngưỡng</div>
+            </div>
+            <input id="set-tg-enabled" type="checkbox" class="toggle-input" checked aria-label="Bật nhắc nghỉ Telegram">
+          </div>
+          <div class="field" style="margin:0">
+            <label for="set-tg-chat-id">Telegram Chat ID</label>
+            <input id="set-tg-chat-id" type="text" class="input mono" placeholder="VD: 5820194637">
+            <span class="help">Nhắn <code>/start</code> cho bot để lấy Chat ID; token đặt trong <code>nodered/.env</code>.</span>
+          </div>
+          <div class="slider-field">
+            <div class="slider-head">
+              <div><div class="lab">Ngưỡng ngồi lâu</div><div class="help">Học liên tục không nghỉ</div></div>
+              <span id="set-sit-limit-val" class="slider-val">60 phút</span>
+            </div>
+            <input id="set-sit-limit" type="range" class="range-input" min="10" max="240" step="5" value="60">
+            <div class="slider-ends"><span>10 phút</span><span>240 phút</span></div>
+          </div>
+          <div class="row">
+            <button id="btn-tg-test" type="button" class="btn">Gửi tin thử Telegram</button>
+            <span id="tg-test-msg" class="xs muted"></span>
+          </div>
+        </section>
+
+        <section class="card s6 t12">
+          <header><h2>Email tuần &amp; Ngưỡng môi trường</h2><span class="xs muted">ID 10 · YC7 (Dự phòng) &amp; ID 4</span></header>
+          <div class="setrow">
+            <div>
+              <div class="lab">Email tổng kết tuần</div>
+              <div class="help">Gửi lúc 20:00 tối Chủ nhật qua Gmail SMTP</div>
+            </div>
+            <input id="set-email-enabled" type="checkbox" class="toggle-input" checked aria-label="Email tổng kết tuần">
+          </div>
+          <div class="field" style="margin:0">
+            <label for="set-email-to">Email nhận báo cáo tuần</label>
+            <input id="set-email-to" type="email" class="input" placeholder="ban@student.hcmus.edu.vn">
+          </div>
+          <div class="slider-field">
+            <div class="slider-head">
+              <div class="lab">Báo phòng nóng khi trên</div>
+              <span id="set-temp-high-val" class="slider-val">30 °C</span>
+            </div>
+            <input id="set-temp-high" type="range" class="range-input" min="26" max="36" step="1" value="30">
+            <div class="slider-ends"><span>26 °C</span><span>36 °C</span></div>
+          </div>
+          <div class="slider-field">
+            <div class="slider-head">
+              <div><div class="lab">Báo thiếu sáng khi dưới</div><div class="help">Giá trị ADC quang trở 0 – 4095 (~300 lux ≈ 1200)</div></div>
+              <span id="set-light-low-val" class="slider-val">1200 ADC</span>
+            </div>
+            <input id="set-light-low" type="range" class="range-input" min="400" max="2400" step="50" value="1200">
+            <div class="slider-ends"><span>400 ADC</span><span>2400 ADC</span></div>
+          </div>
+          <div class="row">
+            <button id="btn-email-preview" type="button" class="btn">Xem trước báo cáo tuần</button>
+            <button id="btn-email-send" type="button" class="btn">Gửi ngay qua Gmail SMTP</button>
+          </div>
+          <span id="email-action-msg" class="xs muted"></span>
+          <div id="email-preview-box" class="note" hidden></div>
+          <div class="row push">
+            <button id="btn-save-alerts" type="button" class="btn primary mfull">
+              <svg class="ico" aria-hidden="true"><use href="#i-save"/></svg>Lưu thay đổi
+            </button>
+            <span id="alerts-save-msg" class="xs muted"></span>
+          </div>
+        </section>
+      </div>
+
+      <div data-settings-panel="thiet-bi" class="grid" hidden>
+        <section class="card s5 t12">
+          <header><h2>Hộp trên bàn học</h2><span class="xs muted">ID 12 · SoftAP (Hào)</span></header>
+          <div class="kv">
+            <div><span class="muted">Bo mạch</span><b>ESP32 DevKit V1</b></div>
+            <div><span class="muted">Wi-Fi dự phòng</span><b class="mono">Pomodoro-Box-Setup</b></div>
+            <div><span class="muted">Địa chỉ cấu hình</span><b class="mono">192.168.4.1</b></div>
+          </div>
+          <div class="note">
+            <svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>
+            <span>Khi không tìm thấy mạng Wi-Fi đã lưu, kết nối vào <code>Pomodoro-Box-Setup</code> rồi mở <code>192.168.4.1</code> (phần việc SoftAP của Hào).</span>
+          </div>
+        </section>
+
+        <section class="card s7 t12">
+          <header><h2>Thẻ RFID được phép học</h2><span class="xs muted">ID 2 · YCCB (Dương)</span></header>
+          <table class="stack">
+            <thead>
+              <tr><th>Mã thẻ (UID)</th><th>Tên gợi nhớ</th><th>Lần quẹt cuối</th><th></th></tr>
+            </thead>
+            <tbody id="cards-tbody"></tbody>
+          </table>
+          <div class="row" style="align-items:flex-end">
+            <div class="field" style="margin:0;flex:1;min-width:150px">
+              <label for="card-uid-input">Mã thẻ (Hex UID)</label>
+              <input id="card-uid-input" type="text" class="input mono" placeholder="VD: A1B2C3D4">
+            </div>
+            <div class="field" style="margin:0;flex:1;min-width:160px">
+              <label for="card-label-input">Tên gợi nhớ</label>
+              <input id="card-label-input" type="text" class="input" placeholder="VD: Thẻ sinh viên">
+            </div>
+          </div>
+          <div class="row">
+            <button id="btn-add-card" type="button" class="btn primary">
+              <svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>Thêm thẻ
+            </button>
+            <button id="btn-use-last-uid" type="button" class="btn">Điền mã thẻ vừa quẹt</button>
+            <span id="cards-msg" class="xs muted"></span>
+          </div>
+        </section>
+      </div>
+
       <div data-settings-panel="tai-khoan" class="grid" hidden>
         <section class="card s12"><header><h2>Tài khoản &amp; Bảo mật</h2><span class="xs muted">TODO(hao)</span></header><p class="small muted">Đang chờ API <code>/api/auth/*</code> của Hào.</p></section>
       </div>
       <div data-settings-panel="pomodoro" class="grid" hidden>
         <section class="card s12"><header><h2>Chu kỳ Pomodoro</h2><span class="xs muted">TODO(hao)</span></header><p class="small muted">Đang chờ cấu hình chu kỳ Pomodoro của Hào.</p></section>
-      </div>
-      <div data-settings-panel="thiet-bi" class="grid" hidden>
-        <section class="card s12"><header><h2>ESP32, SoftAP &amp; Thẻ RFID</h2><span class="xs muted">TODO(duong/hao)</span></header><p class="small muted">Đang chờ luồng quản lý thẻ RFID (Dương) và SoftAP <code>192.168.4.1</code> (Hào).</p></section>
       </div>
     </section>
   </main>
