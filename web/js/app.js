@@ -9,7 +9,6 @@ import { initInsightsView } from "./insights_view.js";
 import { initLightLive } from "./light_live.js";
 import { initRfidFocusView } from "./rfid_focus_view.js";
 import { initLogsAndSessionsView } from "./logs_sessions_view.js";
-import { initDuongSettingsView } from "./duong_settings_view.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -219,4 +218,3 @@ initInsightsView(ctx);
 initLightLive(ctx);
 initRfidFocusView(ctx);
 initLogsAndSessionsView(ctx);
-initDuongSettingsView(ctx);
