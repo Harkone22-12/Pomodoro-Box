@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web-ui",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "C:/Users/Harkone/AppData/Local/Temp/claude/s/524197322512/scratchpad/serve.ps1", "-Root", "D:/InClass/VL/Pomodoro Box/web", "-Port", "5500"],
+      "port": 5500
+    }
+  ]
+}

@@ -3,448 +3,585 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Tổng quan · Trạm học tập</title>
+  <title>Trạm học tập</title>
+  <!--
+    Web UI chính: giao diện v1 "Daylight Console" (frontend/prototype/v1-daylight-console).
+    Các id cũ (dht-*, light-*, rfid-*, logs-*, sessions-*, hist-*, ins-*, set-*, card-*)
+    được giữ nguyên để module của Minh và Dương trong web/js/ chạy mà không phải sửa.
+  -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
 </head>
-<body>
-  <!-- Shared inline SVG icons (zero icon-library dependency) -->
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <defs>
-      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
-      <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></symbol>
-      <symbol id="i-history" viewBox="0 0 24 24"><path d="M5 20V10M11 20V4M17 20v-8M2 20h20"/></symbol>
-      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></symbol>
-      <symbol id="i-temp" viewBox="0 0 24 24"><path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z"/></symbol>
-      <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></symbol>
-      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></symbol>
-      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
-      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></symbol>
-      <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18v.5"/></symbol>
-      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-      <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></symbol>
-      <symbol id="i-face-low" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 16s1.5-2 4-2 4 2 4 2M9 9.5h.01M15 9.5h.01"/></symbol>
-      <symbol id="i-face-mid" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 15h8M9 9.5h.01M15 9.5h.01"/></symbol>
-      <symbol id="i-face-high" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9.5h.01M15 9.5h.01"/></symbol>
-    </defs>
-  </svg>
+<body data-screen="workspace" data-mtab="timer">
 
-  <aside class="side">
-    <div class="brand">
-      <span class="logo"><svg class="ico" aria-hidden="true"><use href="#i-timer"/></svg></span>
-      <span class="lbl">Trạm học tập</span>
-    </div>
-    <nav class="nav" aria-label="Điều hướng chính">
-      <a href="#/tong-quan" data-nav="tong-quan" title="Tổng quan"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg><span class="lbl">Tổng quan</span></a>
-      <a href="#/phien-hoc" data-nav="phien-hoc" title="Phiên học"><svg class="ico" aria-hidden="true"><use href="#i-timer"/></svg><span class="lbl">Phiên học</span></a>
-      <a href="#/lich-su" data-nav="lich-su" title="Lịch sử"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg><span class="lbl">Lịch sử</span></a>
-      <a href="#/cai-dat" data-nav="cai-dat" title="Cài đặt"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg><span class="lbl">Cài đặt</span></a>
-    </nav>
+<!-- Bộ icon (nét, 24×24) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-timer" viewBox="0 0 24 24"><path d="M10 2h4"/><path d="M12 14l3-3"/><circle cx="12" cy="14" r="8"/></symbol>
+    <symbol id="i-face-low" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 16s1.5-2 4-2 4 2 4 2"/><path d="M9 9.5h.01M15 9.5h.01"/></symbol>
+    <symbol id="i-face-mid" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 15h8"/><path d="M9 9.5h.01M15 9.5h.01"/></symbol>
+    <symbol id="i-face-high" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9.5h.01M15 9.5h.01"/></symbol>
+    <symbol id="i-lcd" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14"/><path d="M7 10h10"/><path d="M7 14h6"/></symbol>
+    <symbol id="i-thermo" viewBox="0 0 24 24"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14"/><path d="M7 10h5"/><path d="M7 14h3"/><circle cx="16" cy="12" r="1.5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M8 17v-5"/><path d="M13 17V8"/><path d="M18 17v-3"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-room" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 6v12"/><path d="M6 12h12"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M17 7 7 17"/><path d="m7 7 10 10"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-tap" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><path d="M12 20h.01"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.5"/></symbol>
+  </defs>
+</svg>
 
-    <div class="tele">
-      <h3>
-        Hộp lúc này
-        <span id="side-conn-badge" class="live off"><span class="dot"></span><span>Chờ kết nối</span></span>
-      </h3>
-      <dl>
-        <dt>Nhiệt độ</dt><dd id="side-temp" class="mono">-- °C</dd>
-        <dt>Độ ẩm</dt><dd id="side-hum" class="mono">-- %</dd>
-        <dt>Mức sáng</dt><dd id="side-light">--</dd>
-        <dt>Thẻ RFID</dt><dd id="side-rfid">--</dd>
-        <dt>LED đỏ</dt><dd id="side-led">--</dd>
-        <dt>Tin cuối</dt><dd id="side-last-msg" class="mono">--</dd>
+<a class="skip-link" href="#main">Bỏ qua tới nội dung</a>
+
+<main id="main">
+
+<!-- ============================================================
+     ĐĂNG NHẬP / TẠO TÀI KHOẢN (ID 11 · Hào)
+     ============================================================ -->
+<section class="screen screen-auth" data-screen-id="dang-nhap" aria-labelledby="signin-title" hidden>
+  <div class="auth-wrap">
+    <div class="auth-intro">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><span></span></span><span class="brand-name">Trạm học tập</span></div>
+      <h1 class="auth-hero">Bàn học của bạn,<br>ở chế độ tập trung.</h1>
+      <p class="auth-lead">Một chiếc hộp có hẹn giờ, đèn tập trung và bốn cảm biến. Một trang web để điều khiển.</p>
+      <dl class="kv-card" aria-label="Trạng thái hộp">
+        <div><dt>Kết nối</dt><dd><span class="pill pill-off conn-pill"><span class="dot" aria-hidden="true"></span><span class="conn-text">Chờ kết nối</span></span></dd></div>
+        <div><dt>DHT22</dt><dd><span id="side-temp">-- °C</span> · <span id="side-hum">-- %</span></dd></div>
+        <div><dt>Ánh sáng</dt><dd id="side-light">--</dd></div>
+        <div><dt>Thẻ RFID</dt><dd id="side-rfid">--</dd></div>
+        <div><dt>LED đỏ</dt><dd id="side-led">--</dd></div>
       </dl>
     </div>
 
-    <div class="me">
-      <span class="avatar">TM</span>
-      <div class="who">
-        <div class="lab">Nhóm 07 · 24C07</div>
-        <div class="xs muted">Node-RED Backend + Web UI</div>
-      </div>
+    <div class="auth-card">
+      <h2 id="signin-title">Đăng nhập</h2>
+      <p class="auth-switch">Chưa có tài khoản? <a href="#/dang-ky">Tạo tài khoản</a></p>
+      <!-- TODO(hao): xử lý đăng nhập POST /api/auth/login -->
+      <form id="form-signin" novalidate>
+        <div class="field">
+          <label for="si-email">Email</label>
+          <input id="si-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="ban@student.hcmus.edu.vn" required aria-describedby="si-email-err">
+          <p class="field-error" id="si-email-err" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="si-pass">Mật khẩu</label>
+          <input id="si-pass" name="password" type="password" autocomplete="current-password" placeholder="Ít nhất 8 ký tự" required minlength="8" aria-describedby="si-pass-err">
+          <p class="field-error" id="si-pass-err" role="alert"></p>
+        </div>
+        <label class="check"><input id="si-remember" name="remember" type="checkbox" checked><span>Ghi nhớ phiên đăng nhập</span></label>
+        <button class="btn btn-primary btn-block" type="submit">Đăng nhập</button>
+        <p class="form-msg" id="si-msg" role="status"></p>
+      </form>
     </div>
-  </aside>
+  </div>
+</section>
 
-  <header class="appbar">
-    <strong id="mob-title">Tổng quan</strong>
-    <span id="mob-conn-badge" class="live off small"><span class="dot"></span><span>Chờ kết nối</span></span>
+<section class="screen screen-auth" data-screen-id="dang-ky" aria-labelledby="register-title" hidden>
+  <div class="auth-wrap">
+    <div class="auth-intro">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><span></span></span><span class="brand-name">Trạm học tập</span></div>
+      <h1 class="auth-hero">Một tài khoản,<br>một chiếc hộp.</h1>
+      <p class="auth-lead">Tài khoản lưu phiên học, lịch sử cảm biến và cài đặt thông báo của bạn trên Supabase.</p>
+      <ul class="feature-list">
+        <li><svg class="ic" aria-hidden="true"><use href="#i-timer"/></svg>Đặt giờ Pomodoro trên web, còi trên hộp báo khi hết giờ</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-card"/></svg>Quẹt thẻ để bắt đầu và kết thúc phiên học</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg>Biết bạn tập trung tốt nhất vào lúc nào, ở điều kiện nào</li>
+      </ul>
+    </div>
+    <div class="auth-card">
+      <h2 id="register-title">Tạo tài khoản</h2>
+      <p class="auth-switch">Đã có tài khoản? <a href="#/dang-nhap">Đăng nhập</a></p>
+      <!-- TODO(hao): xử lý đăng ký POST /api/auth/register -->
+      <form id="form-register" novalidate>
+        <div class="field">
+          <label for="rg-name">Họ tên</label>
+          <input id="rg-name" name="name" autocomplete="name" placeholder="Họ và tên" required aria-describedby="rg-name-err">
+          <p class="field-error" id="rg-name-err" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="rg-email">Email sinh viên</label>
+          <input id="rg-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="ban@student.hcmus.edu.vn" required aria-describedby="rg-email-err">
+          <p class="field-error" id="rg-email-err" role="alert"></p>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="rg-pass">Mật khẩu</label>
+            <input id="rg-pass" name="password" type="password" autocomplete="new-password" placeholder="Ít nhất 8 ký tự" required minlength="8" aria-describedby="rg-pass-err rg-pass-strength">
+            <p class="hint" id="rg-pass-strength"></p>
+            <p class="field-error" id="rg-pass-err" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="rg-pass2">Nhập lại mật khẩu</label>
+            <input id="rg-pass2" name="password2" type="password" autocomplete="new-password" required aria-describedby="rg-pass2-err">
+            <p class="field-error" id="rg-pass2-err" role="alert"></p>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-block" type="submit">Tạo tài khoản</button>
+        <p class="form-msg" id="rg-msg" role="status"></p>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     KHUNG ỨNG DỤNG (tổng quan / lịch sử / cài đặt)
+     ============================================================ -->
+<div class="app">
+  <header class="topbar">
+    <a class="brand" href="#/tong-quan" aria-label="Trạm học tập, tổng quan"><span class="brand-mark" aria-hidden="true"><span></span></span><span class="brand-name">Trạm học tập</span></a>
+    <span class="mobile-title" aria-hidden="true">Hẹn giờ</span>
+    <nav class="topnav" aria-label="Điều hướng chính">
+      <a href="#/tong-quan" data-nav="tong-quan">Tổng quan</a>
+      <a href="#/lich-su" data-nav="lich-su">Lịch sử</a>
+      <a href="#/cai-dat" data-nav="cai-dat">Cài đặt</a>
+    </nav>
+    <div class="topbar-right">
+      <span class="pill pill-off conn-pill"><span class="dot" aria-hidden="true"></span><span class="conn-text">Chờ kết nối</span></span>
+      <span class="meta mono" title="Thời gian từ gói tin cảm biến cuối cùng">Tin cuối <span id="side-last-msg">--</span></span>
+      <span class="meta mono clock" id="clock">--:--</span>
+      <a href="#/dang-nhap" class="link-plain signout" data-action="signout">Đăng xuất</a>
+    </div>
   </header>
 
-  <main class="main">
-    <div class="top">
+  <!-- ---------------- TỔNG QUAN ---------------- -->
+  <section class="screen" data-screen-id="tong-quan" aria-label="Tổng quan" hidden>
+    <!-- Tablet: thanh bật/tắt ở trên. Desktop: dock bên phải. -->
+    <nav class="dock" aria-label="Cửa sổ">
+      <button class="dock-btn" data-toggle="timer" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-timer"/></svg><span>Hẹn giờ</span></button>
+      <button class="dock-btn" data-toggle="lcd" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-lcd"/></svg><span>LCD</span></button>
+      <button class="dock-btn" data-toggle="climate" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-thermo"/></svg><span>Nhiệt ẩm</span></button>
+      <button class="dock-btn" data-toggle="light" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-sun"/></svg><span>Ánh sáng</span></button>
+      <button class="dock-btn" data-toggle="session" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-card"/></svg><span>Phiên học</span></button>
+      <button class="dock-btn" data-toggle="log" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span>Nhật ký</span></button>
+      <span class="dock-sep" aria-hidden="true"></span>
+      <button class="dock-btn dock-plain" data-action="arrange" title="Xếp lại mọi cửa sổ về chỗ cũ"><svg class="ic" aria-hidden="true"><use href="#i-reset"/></svg><span>Xếp lại</span></button>
+      <a class="dock-btn dock-plain" href="#/cai-dat"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span>Cài đặt</span></a>
+    </nav>
+
+    <div class="canvas">
+
+      <!-- HẸN GIỜ · CÒI · study/timer (ID 3 · Hào) -->
+      <article class="win win-timer" data-win="timer" data-tab="timer" aria-labelledby="w-timer">
+        <header class="win-head">
+          <h2 id="w-timer">Hẹn giờ · Còi</h2>
+          <div class="win-ctrl">
+            <button class="icon-btn" data-win-action="min" aria-label="Thu nhỏ Hẹn giờ" aria-expanded="true"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button>
+            <button class="icon-btn icon-btn-close" data-win-action="close" aria-label="Đóng Hẹn giờ"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+          </div>
+        </header>
+        <div class="win-body">
+          <!-- TODO(hao): nối POST /api/timer -->
+          <div class="timer-card is-paused">
+            <div class="row-between">
+              <span class="timer-mode" id="timer-mode">Sẵn sàng</span>
+              <span class="rounds" id="timer-rounds" aria-label="Vòng 1 trên 4"><i class="now"></i><i></i><i></i><i></i></span>
+            </div>
+            <div class="countdown mono" id="timer-countdown" role="timer" aria-live="off">25:00</div>
+            <p class="countdown-sub" id="timer-sub">vòng 1 trên 4</p>
+            <div class="progress" role="progressbar" aria-label="Tiến độ vòng" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="timer-progress" style="width:0%"></span></div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-lg grow" id="btn-timer-send" data-action="timer-send">Gửi xuống hộp</button>
+              <button type="button" class="btn btn-outline btn-lg" id="btn-timer-stop" data-action="timer-stop">Dừng</button>
+            </div>
+            <p class="form-msg" id="timer-msg" role="status"></p>
+          </div>
+          <fieldset class="presets">
+            <legend>Chọn thời lượng</legend>
+            <label class="radio"><input type="radio" name="preset" value="focus" checked><span>Tập trung · <b id="preset-focus-min">25</b> phút</span></label>
+            <label class="radio"><input type="radio" name="preset" value="short"><span>Nghỉ ngắn · <b id="preset-short-min">5</b> phút</span></label>
+            <label class="radio"><input type="radio" name="preset" value="long"><span>Nghỉ dài · <b id="preset-long-min">15</b> phút</span></label>
+            <div class="radio radio-custom">
+              <input type="radio" name="preset" value="custom" id="preset-custom" aria-label="Tự chọn số phút">
+              <label for="preset-custom">Tự chọn</label>
+              <input class="input input-sm mono" id="custom-min" type="number" inputmode="numeric" min="1" max="120" value="25" aria-label="Số phút tự chọn" aria-describedby="custom-err">
+              <span class="muted">phút</span>
+            </div>
+            <p class="field-error" id="custom-err" role="alert"></p>
+          </fieldset>
+        </div>
+      </article>
+
+      <!-- LCD 16×2 · study/lcd (ID 5 · Hào) -->
+      <article class="win win-lcd" data-win="lcd" data-tab="lcd" aria-labelledby="w-lcd">
+        <header class="win-head">
+          <h2 id="w-lcd">Màn hình LCD 16×2</h2>
+          <div class="win-ctrl">
+            <button class="icon-btn" data-win-action="min" aria-label="Thu nhỏ LCD" aria-expanded="true"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button>
+            <button class="icon-btn icon-btn-close" data-win-action="close" aria-label="Đóng LCD"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+          </div>
+        </header>
+        <div class="win-body">
+          <!-- TODO(hao): nối POST /api/lcd và vẽ xem trước -->
+          <div class="lcd" id="lcd-preview" role="img" aria-label="Xem trước LCD: Tram hoc tap / Cho lenh LCD">
+            <div class="lcd-row"><span>T</span><span>r</span><span>a</span><span>m</span><span>&nbsp;</span><span>h</span><span>o</span><span>c</span><span>&nbsp;</span><span>t</span><span>a</span><span>p</span><span>&nbsp;</span><span>&nbsp;</span><span>&nbsp;</span><span>&nbsp;</span></div>
+            <div class="lcd-row"><span>C</span><span>h</span><span>o</span><span>&nbsp;</span><span>l</span><span>e</span><span>n</span><span>h</span><span>&nbsp;</span><span>L</span><span>C</span><span>D</span><span>.</span><span>.</span><span>.</span><span>&nbsp;</span></div>
+          </div>
+          <form id="form-lcd" class="lcd-form" novalidate>
+            <label for="lcd-text" class="lcd-label">Lời nhắc · tối đa 32 ký tự · <span class="mono" id="lcd-count">0/32</span></label>
+            <div class="input-row">
+              <input id="lcd-text" class="input mono" maxlength="32" autocomplete="off" spellcheck="false" placeholder="VD: Học xong chương 3" aria-describedby="lcd-hint">
+              <button class="btn btn-dark" type="submit"><span>Gửi</span></button>
+            </div>
+            <p class="hint" id="lcd-hint">Mỗi dòng 16 ký tự, tự xuống dòng.</p>
+          </form>
+          <div class="chips" role="group" aria-label="Lời nhắc nhanh">
+            <button type="button" class="chip" data-quick="Sẵn sàng học">Sẵn sàng học</button>
+            <button type="button" class="chip" data-quick="Đừng làm phiền">Đừng làm phiền</button>
+            <button type="button" class="chip" data-quick="Giờ nghỉ">Giờ nghỉ</button>
+            <button type="button" class="chip" data-quick="Quay lại sau 5 phút">Quay lại sau 5 phút</button>
+            <button type="button" class="chip" data-quick="Học xong chương 3">Học xong chương 3</button>
+          </div>
+        </div>
+      </article>
+
+      <!-- NHIỆT ẨM · DHT22 · study/dht (Minh) -->
+      <article class="win" data-win="climate" data-tab="room" aria-labelledby="w-climate">
+        <header class="win-head">
+          <h2 id="w-climate">Nhiệt ẩm · DHT22</h2>
+          <div class="win-ctrl">
+            <button class="icon-btn" data-win-action="min" aria-label="Thu nhỏ Nhiệt ẩm" aria-expanded="true"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button>
+            <button class="icon-btn icon-btn-close" data-win-action="close" aria-label="Đóng Nhiệt ẩm"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+          </div>
+        </header>
+        <div class="win-body">
+          <div class="readings">
+            <div><span class="label">Nhiệt độ</span><span class="big mono"><span id="dht-temp">--</span>°C</span><span class="state" id="dht-temp-state">Chờ dữ liệu</span></div>
+            <div><span class="label">Độ ẩm</span><span class="big mono"><span id="dht-hum">--</span>%</span><span class="state" id="dht-hum-state">Chờ dữ liệu</span></div>
+          </div>
+          <svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none" role="img" aria-label="Xu hướng 30 mẫu gần nhất: nét liền °C, nét đứt % RH">
+            <polyline id="dht-spark-hum" class="spark-hum" points=""/>
+            <polyline id="dht-spark-temp" class="spark-temp" points=""/>
+          </svg>
+
+          <p class="note"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span id="dht-tip">Đang chờ tín hiệu DHT22 từ Node-RED WebSocket.</span></p>
+          <dl class="kv">
+            <div><dt>TB 24h</dt><dd><span id="ov-avg-temp">--</span> · <span id="ov-avg-hum">--</span></dd></div>
+            <div><dt>số mẫu 24h</dt><dd id="ov-sample-count">0</dd></div>
+          </dl>
+        </div>
+      </article>
+
+      <!-- ÁNH SÁNG · LDR · study/light (Dương) -->
+      <article class="win" data-win="light" data-tab="room" aria-labelledby="w-light">
+        <header class="win-head">
+          <h2 id="w-light">Ánh sáng · LDR</h2>
+          <div class="win-ctrl">
+            <button class="icon-btn" data-win-action="min" aria-label="Thu nhỏ Ánh sáng" aria-expanded="true"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button>
+            <button class="icon-btn icon-btn-close" data-win-action="close" aria-label="Đóng Ánh sáng"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+          </div>
+        </header>
+        <div class="win-body">
+          <div class="row-between">
+            <span class="big mono"><span id="light-raw">--</span><small class="muted"> / 4095</small></span>
+            <b class="light-state" id="light-state">Chờ dữ liệu</b>
+          </div>
+          <div class="segbar" id="light-meter" aria-label="Thước đo mức sáng"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="row-between caption mono"><span>tối 0</span><span>4095 sáng</span></div>
+          <p class="caption" id="light-threshold-text">Ngưỡng thiếu sáng: 1200 ADC (~300 lux)</p>
+          <div class="alert" id="light-low-alert" role="status" hidden>
+            <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>
+            <span><b>Thiếu sáng (&lt;300 lux).</b> Hãy bật thêm đèn bàn để bảo vệ mắt.</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- PHIÊN HỌC · RC522 · study/rfid + study/focus (Dương) -->
+      <article class="win" data-win="session" data-tab="room" aria-labelledby="w-session">
+        <header class="win-head">
+          <h2 id="w-session">Phiên học · RC522</h2>
+          <div class="win-ctrl">
+            <button class="icon-btn" data-win-action="min" aria-label="Thu nhỏ Phiên học" aria-expanded="true"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button>
+            <button class="icon-btn icon-btn-close" data-win-action="close" aria-label="Đóng Phiên học"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+          </div>
+        </header>
+        <div class="win-body">
+          <div class="row-between">
+            <span class="big mono" id="rfid-elapsed-clock">00:00</span>
+            <span class="badge off" id="rfid-status-badge"><span class="dot"></span>Chờ quẹt thẻ</span>
+          </div>
+          <p class="caption" id="rfid-session-meta">Quẹt thẻ RFID lên hộp hoặc bấm mô phỏng để mở phiên học.</p>
+          <p class="caption" id="rfid-led-text">LED đỏ trên hộp đang tắt</p>
+          <div class="alert" id="rfid-telegram-alert" role="status" hidden>
+            <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>
+            <span id="rfid-telegram-alert-text"></span>
+          </div>
+          <div class="alert" id="rfid-unauth-alert" role="alert" hidden>
+            <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>
+            <span id="rfid-unauth-text"></span>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-rfid-sim">Mô phỏng quẹt thẻ để bắt đầu</button>
+          <div class="rate" id="rfid-rate-panel" role="group" aria-labelledby="rate-q" hidden>
+            <p class="rate-q" id="rate-q">Phiên vừa rồi thế nào?</p>
+            <div class="rate-opts">
+              <button type="button" class="rate-btn" data-rate-value="2"><svg class="ic" aria-hidden="true"><use href="#i-face-low"/></svg>Mất tập trung</button>
+              <button type="button" class="rate-btn" data-rate-value="3"><svg class="ic" aria-hidden="true"><use href="#i-face-mid"/></svg>Tạm ổn</button>
+              <button type="button" class="rate-btn" data-rate-value="5"><svg class="ic" aria-hidden="true"><use href="#i-face-high"/></svg>Tập trung tốt</button>
+            </div>
+            <div class="row-between">
+              <button type="button" class="rate-skip" id="btn-rate-skip">Bỏ qua</button>
+              <span class="caption" id="rfid-rate-feedback"></span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- NHẬT KÝ LỆNH & SỰ KIỆN (Dương) -->
+      <article class="win win-log" data-win="log" data-tab="log" aria-labelledby="w-log">
+        <header class="win-head">
+          <h2 id="w-log">Nhật ký lệnh &amp; sự kiện</h2>
+          <div class="win-ctrl">
+            <button class="icon-btn" data-win-action="min" aria-label="Thu nhỏ Nhật ký" aria-expanded="true"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button>
+            <button class="icon-btn icon-btn-close" data-win-action="close" aria-label="Đóng Nhật ký"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+          </div>
+        </header>
+        <div class="win-body">
+          <div class="table-wrap log-scroll">
+            <table class="table stack">
+              <thead><tr><th scope="col">Lúc</th><th scope="col">Kênh</th><th scope="col">Nội dung</th><th scope="col">Trạng thái</th></tr></thead>
+              <tbody id="logs-tbody"></tbody>
+            </table>
+          </div>
+          <p class="caption" id="logs-empty">Chưa có sự kiện nào trong phiên chạy hiện tại.</p>
+          <a class="link" href="#/lich-su">Xem lịch sử đầy đủ</a>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <!-- ---------------- LỊCH SỬ (Minh · Dương) ---------------- -->
+  <section class="screen page" data-screen-id="lich-su" aria-labelledby="history-title" hidden>
+    <div class="page-head">
       <div>
-        <h1 id="page-title">Tổng quan</h1>
-        <p id="page-sub" class="muted small">Bàn học của bạn theo thời gian thực</p>
+        <h1 id="history-title">Lịch sử</h1>
+        <p class="muted">Nhiệt ẩm 24 giờ, phiên học và điều kiện học tốt nhất</p>
       </div>
-      <div id="history-tools" class="row" hidden>
-        <span id="hist-status" class="xs muted"></span>
-        <button id="btn-refresh-history" type="button" class="btn">
-          <svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>Làm mới 24h
-        </button>
+      <div class="page-actions" id="history-tools">
+        <span class="caption" id="hist-status"></span>
+        <button type="button" class="btn btn-outline" id="btn-refresh-history"><svg class="ic" aria-hidden="true"><use href="#i-reset"/></svg>Làm mới 24h</button>
       </div>
     </div>
 
-    <!-- ==================== TỔNG QUAN ==================== -->
-    <section data-page="tong-quan" class="grid">
-      <section class="card s5 t12">
-        <header><h2>Hẹn giờ nhanh</h2><span class="xs muted">Phần việc: Hào</span></header>
-        <div><div class="clock">25:00</div></div>
-        <div class="bar"><i style="width:0%"></i></div>
-        <p class="small muted">Đang chờ tích hợp luồng <code>POST /api/timer</code> của Hào.</p>
-        <a class="btn ghost push" href="#/phien-hoc" style="align-self:flex-start">Mở trang Phiên học →</a>
-      </section>
+    <div class="stat-grid">
+      <div class="card stat"><span class="label">Nhiệt độ TB 24h</span><span class="stat-num mono"><span id="hist-avg-temp">--</span> °C</span><span class="muted" id="hist-min-max-temp">Min/Max: --</span></div>
+      <div class="card stat"><span class="label">Độ ẩm TB 24h</span><span class="stat-num mono"><span id="hist-avg-hum">--</span> %</span><span class="muted">24 giờ gần nhất</span></div>
+      <div class="card stat"><span class="label">Số mẫu đã lưu</span><span class="stat-num mono" id="hist-sample-count">0</span><span class="muted">chu kỳ lưu 60 s</span></div>
+      <div class="card stat"><span class="label">Phiên phân tích</span><span class="stat-num mono" id="ins-kpi-count">0</span><span class="muted">từ bảng study_sessions</span></div>
+    </div>
 
-      <section class="card s7 t12">
-        <header><h2>Góc học lúc này</h2><span class="xs muted">DHT22 (Minh) · LM393 (Dương)</span></header>
-        <div class="tiles">
-          <div class="tile">
-            <span class="k"><svg class="ico" aria-hidden="true"><use href="#i-temp"/></svg>Nhiệt độ</span>
-            <span class="v"><span id="dht-temp">--</span><small> °C</small></span>
-            <span class="small"><b id="dht-temp-state">Chờ dữ liệu</b></span>
-            <svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none" role="img" aria-label="Xu hướng nhiệt độ 1 giờ">
-              <polyline id="dht-spark-temp" points="" fill="none" stroke="#0F172A" stroke-width="2" vector-effect="non-scaling-stroke"/>
-            </svg>
-            <span class="xs muted">DHT22 · topic <code>study/dht</code></span>
-          </div>
+    <div class="split">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">Nhiệt độ &amp; độ ẩm 24 giờ</h2>
+          <div class="legend" aria-hidden="true"><span class="lg-temp"></span>°C <span class="lg-hum"></span>% RH</div>
+        </div>
+        <div class="chart24">
+          <svg class="linechart" id="chart-24h-svg" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Biểu đồ nhiệt độ và độ ẩm 24 giờ">
+            <line class="grid" x1="0" x2="100" y1="12" y2="12"/>
+            <line class="grid" x1="0" x2="100" y1="32" y2="32"/>
+            <line class="grid" x1="0" x2="100" y1="52" y2="52"/>
+            <line class="grid" x1="0" x2="100" y1="72" y2="72"/>
+            <line class="axis" x1="0" x2="100" y1="92" y2="92"/>
+            <polyline class="h" id="chart-24h-hum" points=""/>
+            <polyline class="t" id="chart-24h-temp" points=""/>
+          </svg>
+          <div class="xaxis mono" id="chart-24h-xaxis"><span>-24h</span><span>-18h</span><span>-12h</span><span>-6h</span><span>Hiện tại</span></div>
+        </div>
+        <p class="caption" id="chart-24h-empty">Đang chờ dữ liệu 24h từ API <code>/api/history</code>.</p>
+      </div>
+      <div class="card card-model">
+        <div class="card-head">
+          <h2 class="card-title">Điều kiện học tốt nhất</h2>
+          <span class="badge off" id="ins-sample-badge">0 phiên</span>
+        </div>
+        <dl class="kv kv-model">
+          <div><dt>khung giờ vàng</dt><dd id="ins-hour">--</dd></div>
+          <div><dt>nhiệt độ</dt><dd id="ins-temp">--</dd></div>
+          <div><dt>độ ẩm</dt><dd id="ins-hum">--</dd></div>
+          <div><dt>điểm chất lượng</dt><dd id="ins-quality">--</dd></div>
+        </dl>
+        <p class="note"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span id="ins-note">Đang tải khuyến nghị từ API <code>/api/insights</code>.</span></p>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-insights">Phân tích lại</button>
+      </div>
+    </div>
 
-          <div class="tile">
-            <span class="k"><svg class="ico" aria-hidden="true"><use href="#i-drop"/></svg>Độ ẩm</span>
-            <span class="v"><span id="dht-hum">--</span><small> %</small></span>
-            <span class="small"><b id="dht-hum-state">Chờ dữ liệu</b></span>
-            <svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none" role="img" aria-label="Xu hướng độ ẩm 1 giờ">
-              <polyline id="dht-spark-hum" points="" fill="none" stroke="#0F172A" stroke-width="2" vector-effect="non-scaling-stroke"/>
-            </svg>
-            <span class="xs muted">DHT22 · cập nhật mỗi 5s</span>
-          </div>
-
-          <div class="tile wide">
-            <span class="k"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg>Mức sáng</span>
-            <span class="v"><span id="light-raw">--</span><small> / 4095</small></span>
-            <span class="small"><b id="light-state">Chờ dữ liệu</b></span>
-            <div id="light-meter" class="meter" aria-label="Thước đo mức sáng">
-              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-            </div>
-            <span id="light-threshold-text" class="xs muted">Ngưỡng thiếu sáng: 1200 ADC (~300 lux)</span>
-          </div>
-        </div>
-        <div id="light-low-alert" class="alert" role="status" hidden>
-          <svg class="ico" aria-hidden="true"><use href="#i-warn"/></svg>
-          <span><b>Cảnh báo thiếu sáng (&lt;300 lux).</b> Hãy bật thêm đèn bàn để bảo vệ thị lực khi học.</span>
-        </div>
-        <div class="note">
-          <svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>
-          <span id="dht-tip">Đang chờ tín hiệu DHT22 từ Node-RED WebSocket.</span>
-        </div>
-      </section>
-
-      <section class="card s4 t6">
-        <header><h2>Phiên quẹt thẻ</h2><span class="xs muted">RFID · LED · Telegram</span></header>
-        <div class="row" style="justify-content:space-between">
-          <span id="rfid-status-badge" class="badge off"><span class="dot"></span>Chờ quẹt thẻ</span>
-          <span id="rfid-led-text" class="xs muted">LED đỏ trên hộp đang tắt</span>
-        </div>
-        <div>
-          <div id="rfid-elapsed-clock" class="mono" style="font-size:40px;font-weight:600;line-height:1.1">00:00</div>
-          <div id="rfid-session-meta" class="small muted">Quẹt thẻ RFID lên hộp hoặc bấm mô phỏng để mở phiên học.</div>
-        </div>
-        <div id="rfid-telegram-alert" class="alert" role="status" hidden>
-          <svg class="ico" aria-hidden="true"><use href="#i-warn"/></svg>
-          <span id="rfid-telegram-alert-text"></span>
-        </div>
-        <div id="rfid-unauth-alert" class="alert" role="alert" hidden>
-          <svg class="ico" aria-hidden="true"><use href="#i-warn"/></svg>
-          <span id="rfid-unauth-text"></span>
-        </div>
-        <div id="rfid-rate-panel" class="rate" role="group" aria-label="Đánh giá phiên học vừa xong" hidden>
-          <div>
-            <div class="lab">Phiên vừa rồi thế nào?</div>
-            <div class="help">Chạm một lần là lưu vào Supabase, không cần bấm gửi.</div>
-          </div>
-          <div class="rate-opts">
-            <button type="button" class="rate-btn" data-rate-value="2"><svg class="ico" aria-hidden="true"><use href="#i-face-low"/></svg>Mất tập trung</button>
-            <button type="button" class="rate-btn" data-rate-value="3"><svg class="ico" aria-hidden="true"><use href="#i-face-mid"/></svg>Tạm ổn</button>
-            <button type="button" class="rate-btn" data-rate-value="5"><svg class="ico" aria-hidden="true"><use href="#i-face-high"/></svg>Tập trung tốt</button>
-          </div>
-          <div class="row" style="justify-content:space-between">
-            <button id="btn-rate-skip" type="button" class="btn ghost small">Bỏ qua</button>
-            <span id="rfid-rate-feedback" class="xs muted"></span>
-          </div>
-        </div>
-        <button id="btn-rfid-sim" type="button" class="btn push">Mô phỏng quẹt thẻ để bắt đầu</button>
-      </section>
-
-      <section class="card s4 t6">
-        <header><h2>Màn hình trên hộp</h2><span class="xs muted">Phần việc: Hào</span></header>
-        <div class="lcd" aria-label="Mô phỏng LCD 16x2">
-          <div><span>T</span><span>r</span><span>a</span><span>m</span><span>&nbsp;</span><span>h</span><span>o</span><span>c</span><span>&nbsp;</span><span>t</span><span>a</span><span>p</span><span>&nbsp;</span><span>&nbsp;</span><span>&nbsp;</span><span>&nbsp;</span></div>
-          <div><span>C</span><span>h</span><span>o</span><span>&nbsp;</span><span>l</span><span>e</span><span>n</span><span>h</span><span>&nbsp;</span><span>L</span><span>C</span><span>D</span><span>.</span><span>.</span><span>.</span><span>&nbsp;</span></div>
-        </div>
-        <a class="btn ghost push" href="#/phien-hoc" style="align-self:flex-start">Đổi lời nhắc →</a>
-      </section>
-
-      <section class="card s4 t12">
-        <header><h2>Tóm tắt dữ liệu</h2><span class="xs muted">Supabase Cloud</span></header>
-        <div class="stats">
-          <div class="stat"><b id="ov-avg-temp">--</b><span>TB °C 24h</span></div>
-          <div class="stat"><b id="ov-avg-hum">--</b><span>TB % 24h</span></div>
-          <div class="stat"><b id="ov-sample-count">0</b><span>Mẫu 24h</span></div>
-        </div>
-        <a class="btn ghost push" href="#/lich-su" style="align-self:flex-start">Xem biểu đồ 24h &amp; khuyến nghị →</a>
-      </section>
-    </section>
-
-    <!-- ==================== PHIÊN HỌC ==================== -->
-    <section data-page="phien-hoc" class="grid" hidden>
-      <section class="card s7 t12">
-        <header><h2>Hẹn giờ Pomodoro</h2><span class="xs muted">TODO(hao)</span></header>
-        <p class="small muted">Khối điều khiển Pomodoro gửi lệnh <code>POST /api/timer</code> do Hào phụ trách.</p>
-      </section>
-      <section class="card s5 t12">
-        <header><h2>Lời nhắc trên LCD 16×2</h2><span class="xs muted">TODO(hao)</span></header>
-        <p class="small muted">Khối gửi lời nhắc <code>POST /api/lcd</code> do Hào phụ trách.</p>
-      </section>
-      <section class="card s12">
-        <header><h2>Nhật ký lệnh và sự kiện</h2><span class="xs muted">GET /api/logs · MQTT / Telegram / Email</span></header>
-        <table class="stack">
-          <thead>
-            <tr><th>Thời điểm</th><th>Kênh</th><th>Nội dung</th><th>Trạng thái</th></tr>
-          </thead>
-          <tbody id="logs-tbody"></tbody>
-        </table>
-        <p id="logs-empty" class="xs muted">Chưa có sự kiện nào được ghi nhận trong phiên chạy hiện tại.</p>
-      </section>
-    </section>
-
-    <!-- ==================== LỊCH SỬ ==================== -->
-    <section data-page="lich-su" class="grid" hidden>
-      <section class="card s3 t6 m6 kpi">
-        <span class="small muted">Nhiệt độ TB (24h)</span>
-        <b><span id="hist-avg-temp">--</span><small> °C</small></b>
-        <span id="hist-min-max-temp" class="xs muted">Min/Max: --</span>
-      </section>
-      <section class="card s3 t6 m6 kpi">
-        <span class="small muted">Độ ẩm TB (24h)</span>
-        <b><span id="hist-avg-hum">--</span><small> %</small></b>
-        <span class="xs muted">24 giờ gần nhất</span>
-      </section>
-      <section class="card s3 t6 m6 kpi">
-        <span class="small muted">Số mẫu đã lưu</span>
-        <b><span id="hist-sample-count">0</span><small> mẫu</small></b>
-        <span class="xs muted">Chu kỳ lưu 60s</span>
-      </section>
-      <section class="card s3 t6 m6 kpi">
-        <span class="small muted">Phiên phân tích (YC11)</span>
-        <b><span id="ins-kpi-count">0</span><small> phiên</small></b>
-        <span class="xs muted">Từ bảng study_sessions</span>
-      </section>
-
-      <section class="card s8 t12">
-        <header>
-          <h2>Nhiệt độ và độ ẩm 24 giờ</h2>
-          <span class="xs muted">GET /api/history · sensor_data</span>
-        </header>
-        <div class="legend">
-          <span><i></i>Nhiệt độ (°C)</span>
-          <span><i class="dash"></i>Độ ẩm (%)</span>
-        </div>
-        <div>
-          <div class="chart">
-            <svg id="chart-24h-svg" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Biểu đồ nhiệt độ và độ ẩm 24 giờ">
-              <polyline id="chart-24h-temp" points="" fill="none" stroke="#DC2626" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
-              <polyline id="chart-24h-hum" points="" fill="none" stroke="#0F172A" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>
-            </svg>
-          </div>
-          <div id="chart-24h-xaxis" class="xaxis">
-            <span>-24h</span><span>-18h</span><span>-12h</span><span>-6h</span><span>Hiện tại</span>
-          </div>
-        </div>
-        <p id="chart-24h-empty" class="xs muted">Đang chờ dữ liệu 24h từ API <code>/api/history</code>.</p>
-      </section>
-
-      <section class="card s4 t12">
-        <header>
-          <h2>Điều kiện học tốt nhất</h2>
-          <span id="ins-sample-badge" class="badge off">0 phiên</span>
-        </header>
-        <div class="kv">
-          <div><span class="muted">Khung giờ vàng</span><b id="ins-hour">--</b></div>
-          <div><span class="muted">Nhiệt độ lý tưởng</span><b id="ins-temp">--</b></div>
-          <div><span class="muted">Độ ẩm lý tưởng</span><b id="ins-hum">--</b></div>
-          <div><span class="muted">Điểm chất lượng TB</span><b id="ins-quality">--</b></div>
-        </div>
-        <div class="note push">
-          <svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>
-          <span id="ins-note">Đang tải khuyến nghị từ API <code>/api/insights</code>.</span>
-        </div>
-        <button id="btn-refresh-insights" type="button" class="btn">Phân tích lại (YC11)</button>
-      </section>
-
-      <section class="card s12">
-        <header><h2>Các phiên học gần đây</h2><span class="xs muted">GET /api/sessions · study_sessions</span></header>
-        <table class="stack">
-          <thead>
-            <tr><th>Ngày</th><th>Bắt đầu → Kết thúc</th><th>Thời lượng</th><th>Mã thẻ</th><th>Nhiệt độ TB</th><th>Ánh sáng</th><th>Đánh giá</th></tr>
-          </thead>
+    <div class="card">
+      <h2 class="card-title">Các phiên học gần đây</h2>
+      <div class="table-wrap">
+        <table class="table stack">
+          <thead><tr><th scope="col">Ngày</th><th scope="col">Bắt đầu → kết thúc</th><th scope="col">Thời lượng</th><th scope="col">Mã thẻ</th><th scope="col">Nhiệt độ TB</th><th scope="col">Ánh sáng</th><th scope="col">Đánh giá</th></tr></thead>
           <tbody id="sessions-tbody"></tbody>
         </table>
-        <p id="sessions-empty" class="xs muted">Chưa có phiên quẹt thẻ RFID nào được lưu.</p>
-      </section>
-    </section>
+      </div>
+      <p class="caption" id="sessions-empty">Chưa có phiên quẹt thẻ RFID nào được lưu.</p>
+    </div>
+  </section>
 
-    <!-- ==================== CÀI ĐẶT ==================== -->
-    <section data-page="cai-dat" hidden>
-      <div class="seg" role="tablist" style="margin-bottom:16px">
-        <button type="button" role="tab" data-settings-tab="ket-noi" aria-selected="true">Kết nối Backend</button>
-        <button type="button" role="tab" data-settings-tab="canh-bao" aria-selected="false">Cảnh báo (Dương)</button>
-        <button type="button" role="tab" data-settings-tab="thiet-bi" aria-selected="false">Thiết bị &amp; Thẻ (Dương/Hào)</button>
-        <button type="button" role="tab" data-settings-tab="tai-khoan" aria-selected="false">Tài khoản (Hào)</button>
-        <button type="button" role="tab" data-settings-tab="pomodoro" aria-selected="false">Pomodoro (Hào)</button>
+  <!-- ---------------- CÀI ĐẶT ---------------- -->
+  <section class="screen page page-narrow" data-screen-id="cai-dat" aria-labelledby="settings-title" hidden>
+    <div class="settings">
+      <div class="page-head">
+        <h1 id="settings-title">Cài đặt</h1>
       </div>
 
-      <div data-settings-panel="ket-noi" class="grid">
-        <section class="card s6 t12">
-          <header><h2>Điểm cuối Node-RED Backend</h2></header>
-          <div class="kv">
-            <div><span class="muted">REST API Base</span><b id="cfg-api-base" class="mono">--</b></div>
-            <div><span class="muted">WebSocket Telemetry</span><b id="cfg-ws-url" class="mono">--</b></div>
+      <!-- Tài khoản (ID 11 · Hào) -->
+      <div class="set-group">
+        <div class="set-desc"><h2>Tài khoản</h2><p>Lưu trong bảng <code>users</code> trên Supabase, dùng để đăng nhập.</p></div>
+        <div class="set-fields">
+          <!-- TODO(hao): nối /api/account -->
+          <div class="field"><label for="st-name">Họ tên</label><input id="st-name" class="input" autocomplete="name"></div>
+          <div class="field"><label for="st-email">Email</label><input id="st-email" class="input" type="email" autocomplete="email"></div>
+          <div class="grid2">
+            <div class="field"><label for="st-pass-old">Mật khẩu hiện tại</label><input id="st-pass-old" class="input" type="password" autocomplete="current-password"></div>
+            <div class="field"><label for="st-pass-new">Mật khẩu mới</label><input id="st-pass-new" class="input" type="password" autocomplete="new-password" minlength="8"></div>
           </div>
-          <p class="xs muted">Chỉnh sửa địa chỉ máy chủ trong <code>web/js/config.js</code> nếu Node-RED chạy trên máy khác trong LAN.</p>
-        </section>
+          <div class="btn-line">
+            <button type="button" class="btn btn-primary" id="btn-save-account">Lưu tài khoản</button>
+            <span class="caption" id="account-msg"></span>
+          </div>
+        </div>
       </div>
 
-      <div data-settings-panel="canh-bao" class="grid" hidden>
-        <section class="card s6 t12">
-          <header><h2>Nhắc nghỉ qua Telegram</h2><span class="xs muted">ID 9 · YC6</span></header>
-          <div class="setrow">
-            <div>
-              <div class="lab">Bật nhắc nghỉ Telegram</div>
-              <div class="help">Bot gửi tin khi bạn ngồi học liên tục vượt ngưỡng</div>
-            </div>
-            <input id="set-tg-enabled" type="checkbox" class="toggle-input" checked aria-label="Bật nhắc nghỉ Telegram">
+      <!-- Pomodoro (ID 3 · Hào) -->
+      <div class="set-group">
+        <div class="set-desc"><h2>Pomodoro</h2><p>Độ dài các lựa chọn gửi xuống hộp (1–120 phút).</p></div>
+        <div class="set-fields">
+          <!-- TODO(hao): lưu cấu hình chu kỳ Pomodoro -->
+          <div class="grid2">
+            <div class="field"><label for="st-focus">Tập trung (phút)</label><input id="st-focus" class="input mono" type="number" inputmode="numeric" min="1" max="120" value="25" aria-describedby="st-focus-err"><p class="field-error" id="st-focus-err" role="alert"></p></div>
+            <div class="field"><label for="st-short">Nghỉ ngắn (phút)</label><input id="st-short" class="input mono" type="number" inputmode="numeric" min="1" max="120" value="5" aria-describedby="st-short-err"><p class="field-error" id="st-short-err" role="alert"></p></div>
+            <div class="field"><label for="st-long">Nghỉ dài (phút)</label><input id="st-long" class="input mono" type="number" inputmode="numeric" min="1" max="120" value="15" aria-describedby="st-long-err"><p class="field-error" id="st-long-err" role="alert"></p></div>
+            <div class="field"><label for="st-every">Nghỉ dài sau (vòng)</label><input id="st-every" class="input mono" type="number" inputmode="numeric" min="1" max="12" value="4"></div>
           </div>
-          <div class="field" style="margin:0">
+          <div class="btn-line">
+            <button type="button" class="btn btn-primary" id="btn-save-pomodoro">Lưu chu kỳ</button>
+            <span class="caption" id="pomodoro-msg"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Nhắc nghỉ Telegram (ID 9 · YC6 · Dương) -->
+      <div class="set-group">
+        <div class="set-desc"><h2>Nhắc nghỉ qua Telegram</h2><p>Bot gửi tin khi bạn ngồi học liên tục vượt ngưỡng.</p></div>
+        <div class="set-fields">
+          <label class="toggle-row"><span>Bật nhắc nghỉ Telegram</span><input type="checkbox" class="switch" id="set-tg-enabled" checked></label>
+          <div class="field">
             <label for="set-tg-chat-id">Telegram Chat ID</label>
-            <input id="set-tg-chat-id" type="text" class="input mono" placeholder="VD: 5820194637">
-            <span class="help">Nhắn <code>/start</code> cho bot để lấy Chat ID; token đặt trong <code>nodered/.env</code>.</span>
+            <input id="set-tg-chat-id" class="input mono" placeholder="VD: 5820194637" inputmode="numeric">
+            <p class="hint">Nhắn <code>/start</code> cho bot để lấy Chat ID; token đặt trong <code>nodered/.env</code>.</p>
           </div>
           <div class="slider-field">
-            <div class="slider-head">
-              <div><div class="lab">Ngưỡng ngồi lâu</div><div class="help">Học liên tục không nghỉ</div></div>
-              <span id="set-sit-limit-val" class="slider-val">60 phút</span>
-            </div>
+            <div class="row-between"><label for="set-sit-limit">Ngưỡng ngồi lâu</label><span class="mono slider-val" id="set-sit-limit-val">60 phút</span></div>
             <input id="set-sit-limit" type="range" class="range-input" min="10" max="240" step="5" value="60">
-            <div class="slider-ends"><span>10 phút</span><span>240 phút</span></div>
+            <div class="row-between caption mono"><span>10 phút</span><span>240 phút</span></div>
           </div>
-          <div class="row">
-            <button id="btn-tg-test" type="button" class="btn">Gửi tin thử Telegram</button>
-            <span id="tg-test-msg" class="xs muted"></span>
+          <div class="btn-line">
+            <button type="button" class="btn btn-outline" id="btn-tg-test">Gửi tin thử Telegram</button>
+            <span class="caption" id="tg-test-msg"></span>
           </div>
-        </section>
+        </div>
+      </div>
 
-        <section class="card s6 t12">
-          <header><h2>Email tuần &amp; Ngưỡng môi trường</h2><span class="xs muted">ID 10 · YC7 (Dự phòng) &amp; ID 4</span></header>
-          <div class="setrow">
-            <div>
-              <div class="lab">Email tổng kết tuần</div>
-              <div class="help">Gửi lúc 20:00 tối Chủ nhật qua Gmail SMTP</div>
-            </div>
-            <input id="set-email-enabled" type="checkbox" class="toggle-input" checked aria-label="Email tổng kết tuần">
-          </div>
-          <div class="field" style="margin:0">
-            <label for="set-email-to">Email nhận báo cáo tuần</label>
-            <input id="set-email-to" type="email" class="input" placeholder="ban@student.hcmus.edu.vn">
+      <!-- Email tuần & ngưỡng môi trường (ID 10 · YC7 · ID 4 · Dương) -->
+      <div class="set-group">
+        <div class="set-desc"><h2>Email tuần &amp; ngưỡng cảnh báo</h2><p>Báo cáo gửi 20:00 tối Chủ nhật qua Gmail SMTP. Ngưỡng nóng và thiếu sáng.</p></div>
+        <div class="set-fields">
+          <label class="toggle-row"><span>Email tổng kết tuần</span><input type="checkbox" class="switch" id="set-email-enabled" checked></label>
+          <div class="field">
+            <label for="set-email-to">Email nhận báo cáo</label>
+            <input id="set-email-to" class="input" type="email" placeholder="ban@student.hcmus.edu.vn">
           </div>
           <div class="slider-field">
-            <div class="slider-head">
-              <div class="lab">Báo phòng nóng khi trên</div>
-              <span id="set-temp-high-val" class="slider-val">30 °C</span>
-            </div>
+            <div class="row-between"><label for="set-temp-high">Báo phòng nóng khi trên</label><span class="mono slider-val" id="set-temp-high-val">30 °C</span></div>
             <input id="set-temp-high" type="range" class="range-input" min="26" max="36" step="1" value="30">
-            <div class="slider-ends"><span>26 °C</span><span>36 °C</span></div>
+            <div class="row-between caption mono"><span>26 °C</span><span>36 °C</span></div>
           </div>
           <div class="slider-field">
-            <div class="slider-head">
-              <div><div class="lab">Báo thiếu sáng khi dưới</div><div class="help">Giá trị ADC quang trở 0 – 4095 (~300 lux ≈ 1200)</div></div>
-              <span id="set-light-low-val" class="slider-val">1200 ADC</span>
-            </div>
+            <div class="row-between"><label for="set-light-low">Báo thiếu sáng khi dưới</label><span class="mono slider-val" id="set-light-low-val">1200 ADC</span></div>
             <input id="set-light-low" type="range" class="range-input" min="400" max="2400" step="50" value="1200">
-            <div class="slider-ends"><span>400 ADC</span><span>2400 ADC</span></div>
+            <div class="row-between caption mono"><span>400 ADC</span><span>2400 ADC</span></div>
           </div>
-          <div class="row">
-            <button id="btn-email-preview" type="button" class="btn">Xem trước báo cáo tuần</button>
-            <button id="btn-email-send" type="button" class="btn">Gửi ngay qua Gmail SMTP</button>
+          <div class="btn-line">
+            <button type="button" class="btn btn-outline" id="btn-email-preview">Xem trước báo cáo tuần</button>
+            <button type="button" class="btn btn-outline" id="btn-email-send">Gửi ngay qua Gmail</button>
           </div>
-          <span id="email-action-msg" class="xs muted"></span>
-          <div id="email-preview-box" class="note" hidden></div>
-          <div class="row push">
-            <button id="btn-save-alerts" type="button" class="btn primary mfull">
-              <svg class="ico" aria-hidden="true"><use href="#i-save"/></svg>Lưu thay đổi
-            </button>
-            <span id="alerts-save-msg" class="xs muted"></span>
+          <span class="caption" id="email-action-msg"></span>
+          <div class="note" id="email-preview-box" hidden></div>
+          <div class="btn-line">
+            <button type="button" class="btn btn-primary" id="btn-save-alerts">Lưu cài đặt cảnh báo</button>
+            <span class="caption" id="alerts-save-msg"></span>
           </div>
-        </section>
+        </div>
       </div>
 
-      <div data-settings-panel="thiet-bi" class="grid" hidden>
-        <section class="card s5 t12">
-          <header><h2>Hộp trên bàn học</h2><span class="xs muted">ID 12 · SoftAP (Hào)</span></header>
-          <div class="kv">
-            <div><span class="muted">Bo mạch</span><b>ESP32 DevKit V1</b></div>
-            <div><span class="muted">Wi-Fi dự phòng</span><b class="mono">Pomodoro-Box-Setup</b></div>
-            <div><span class="muted">Địa chỉ cấu hình</span><b class="mono">192.168.4.1</b></div>
+      <!-- Thiết bị & thẻ (ID 12 SoftAP · Hào / ID 2 thẻ RFID · Dương) -->
+      <div class="set-group">
+        <div class="set-desc"><h2>Thiết bị &amp; thẻ</h2><p>Hộp trên bàn học và các thẻ RFID được phép mở phiên học.</p></div>
+        <div class="set-fields">
+          <dl class="kv kv-box">
+            <div><dt>bo mạch</dt><dd>ESP32 DevKit V1</dd></div>
+            <div><dt>Wi-Fi cấu hình</dt><dd>Pomodoro-Box-Setup</dd></div>
+            <div><dt>trang cấu hình</dt><dd>192.168.4.1</dd></div>
+          </dl>
+          <div class="table-wrap">
+            <table class="table stack">
+              <thead><tr><th scope="col">Mã thẻ (UID)</th><th scope="col">Tên gợi nhớ</th><th scope="col">Lần quẹt cuối</th><th scope="col"><span class="sr-only">Xóa</span></th></tr></thead>
+              <tbody id="cards-tbody"></tbody>
+            </table>
           </div>
-          <div class="note">
-            <svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>
-            <span>Khi không tìm thấy mạng Wi-Fi đã lưu, kết nối vào <code>Pomodoro-Box-Setup</code> rồi mở <code>192.168.4.1</code> (phần việc SoftAP của Hào).</span>
+          <div class="grid2">
+            <div class="field"><label for="card-uid-input">Mã thẻ (hex UID)</label><input id="card-uid-input" class="input mono" placeholder="VD: A1B2C3D4"></div>
+            <div class="field"><label for="card-label-input">Tên gợi nhớ</label><input id="card-label-input" class="input" placeholder="VD: Thẻ sinh viên"></div>
           </div>
-        </section>
-
-        <section class="card s7 t12">
-          <header><h2>Thẻ RFID được phép học</h2><span class="xs muted">ID 2 · YCCB (Dương)</span></header>
-          <table class="stack">
-            <thead>
-              <tr><th>Mã thẻ (UID)</th><th>Tên gợi nhớ</th><th>Lần quẹt cuối</th><th></th></tr>
-            </thead>
-            <tbody id="cards-tbody"></tbody>
-          </table>
-          <div class="row" style="align-items:flex-end">
-            <div class="field" style="margin:0;flex:1;min-width:150px">
-              <label for="card-uid-input">Mã thẻ (Hex UID)</label>
-              <input id="card-uid-input" type="text" class="input mono" placeholder="VD: A1B2C3D4">
-            </div>
-            <div class="field" style="margin:0;flex:1;min-width:160px">
-              <label for="card-label-input">Tên gợi nhớ</label>
-              <input id="card-label-input" type="text" class="input" placeholder="VD: Thẻ sinh viên">
-            </div>
+          <div class="btn-line">
+            <button type="button" class="btn btn-primary" id="btn-add-card"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Thêm thẻ</button>
+            <button type="button" class="btn btn-dashed" id="btn-use-last-uid">Điền mã thẻ vừa quẹt</button>
           </div>
-          <div class="row">
-            <button id="btn-add-card" type="button" class="btn primary">
-              <svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>Thêm thẻ
-            </button>
-            <button id="btn-use-last-uid" type="button" class="btn">Điền mã thẻ vừa quẹt</button>
-            <span id="cards-msg" class="xs muted"></span>
-          </div>
-        </section>
+          <span class="caption" id="cards-msg"></span>
+        </div>
       </div>
 
-      <div data-settings-panel="tai-khoan" class="grid" hidden>
-        <section class="card s12"><header><h2>Tài khoản &amp; Bảo mật</h2><span class="xs muted">TODO(hao)</span></header><p class="small muted">Đang chờ API <code>/api/auth/*</code> của Hào.</p></section>
+      <!-- Kết nối Node-RED -->
+      <div class="set-group">
+        <div class="set-desc"><h2>Kết nối Backend</h2><p>Sửa trong <code>web/js/config.js</code> nếu Node-RED chạy trên máy khác trong LAN.</p></div>
+        <div class="set-fields">
+          <dl class="kv kv-box">
+            <div><dt>REST API</dt><dd id="cfg-api-base">--</dd></div>
+            <div><dt>WebSocket</dt><dd id="cfg-ws-url">--</dd></div>
+          </dl>
+        </div>
       </div>
-      <div data-settings-panel="pomodoro" class="grid" hidden>
-        <section class="card s12"><header><h2>Chu kỳ Pomodoro</h2><span class="xs muted">TODO(hao)</span></header><p class="small muted">Đang chờ cấu hình chu kỳ Pomodoro của Hào.</p></section>
-      </div>
-    </section>
-  </main>
 
+      <a href="#/dang-nhap" class="btn btn-outline btn-block mobile-only signout-block" data-action="signout"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg>Đăng xuất</a>
+    </div>
+  </section>
+
+  <!-- Thanh tab di động (≤ 760 px) -->
   <nav class="tabbar" aria-label="Điều hướng di động">
-    <a href="#/tong-quan" data-nav="tong-quan"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>Tổng quan</a>
-    <a href="#/phien-hoc" data-nav="phien-hoc"><svg class="ico" aria-hidden="true"><use href="#i-timer"/></svg>Phiên học</a>
-    <a href="#/lich-su" data-nav="lich-su"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg>Lịch sử</a>
-    <a href="#/cai-dat" data-nav="cai-dat"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg>Cài đặt</a>
+    <a href="#/tong-quan/hen-gio" data-tabnav="timer"><svg class="ic" aria-hidden="true"><use href="#i-timer"/></svg><span>Hẹn giờ</span></a>
+    <a href="#/tong-quan/lcd" data-tabnav="lcd"><svg class="ic" aria-hidden="true"><use href="#i-lcd"/></svg><span>LCD</span></a>
+    <a href="#/tong-quan/goc-hoc" data-tabnav="room"><svg class="ic" aria-hidden="true"><use href="#i-room"/></svg><span>Góc học</span></a>
+    <a href="#/tong-quan/phien-hoc" data-tabnav="log"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span>Nhật ký</span></a>
+    <a href="#/cai-dat" data-tabnav="settings"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span>Cài đặt</span></a>
   </nav>
+</div>
+</main>
 
-  <script type="module" src="./js/app.js"></script>
+<div class="toasts" aria-live="polite" aria-atomic="false"></div>
+
+<script type="module" src="./js/app.js"></script>
 </body>
 </html>
