@@ -1,67 +1,41 @@
-// YC11 optimal study condition recommendations ("Điều kiện học tốt nhất").
+// Hiển thị khuyến nghị điều kiện học tập tối ưu từ API /api/insights (YC11 / ID 13).
 // Owner: minh
 
 export function initInsightsView(ctx) {
-  const elKpiCount = document.getElementById("ins-kpi-count");
-  const elSampleBadge = document.getElementById("ins-sample-badge");
-  const elHour = document.getElementById("ins-hour");
-  const elTemp = document.getElementById("ins-temp");
-  const elHum = document.getElementById("ins-hum");
-  const elQuality = document.getElementById("ins-quality");
-  const elNote = document.getElementById("ins-note");
-  const elBtnRefresh = document.getElementById("btn-refresh-insights");
-
-  let loading = false;
+  const $ = (id) => document.getElementById(id);
 
   async function loadInsights() {
-    if (loading) return;
-    loading = true;
-
     try {
       const res = await fetch(`${ctx.config.API_BASE}/api/insights?tz=${ctx.config.TZ_OFFSET_HOURS}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
+      const count = data.sampleCount || 0;
 
-      const count = typeof data.sampleCount === "number" ? data.sampleCount : 0;
-      if (elKpiCount) elKpiCount.textContent = count;
-      if (elSampleBadge) {
-        elSampleBadge.textContent = `${count} phiên`;
-        elSampleBadge.classList.toggle("off", count === 0);
-      }
+      $("ins-kpi-count").textContent = count;
+      $("ins-sample-badge").textContent = `${count} phiên`;
+      $("ins-sample-badge").classList.toggle("off", count === 0);
 
       if (data.coldStart || !data.optimal) {
-        if (elHour) elHour.textContent = "--";
-        if (elTemp) elTemp.textContent = "--";
-        if (elHum) elHum.textContent = "--";
-        if (elQuality) elQuality.textContent = "--";
+        $("ins-hour").textContent = "--";
+        $("ins-temp").textContent = "--";
+        $("ins-hum").textContent = "--";
+        $("ins-quality").textContent = "--";
       } else {
         const { bestHour, tempRange, humRange, avgQuality } = data.optimal;
-        if (elHour) elHour.textContent = bestHour || "--";
-        if (elTemp) elTemp.textContent = Array.isArray(tempRange) ? `${tempRange[0]}–${tempRange[1]} °C` : "--";
-        if (elHum) elHum.textContent = Array.isArray(humRange) ? `${humRange[0]}–${humRange[1]} %` : "--";
-        if (elQuality) elQuality.textContent = typeof avgQuality === "number" ? `${Math.round(avgQuality * 100)} %` : "--";
+        $("ins-hour").textContent = bestHour;
+        $("ins-temp").textContent = `${tempRange[0]}–${tempRange[1]} °C`;
+        $("ins-hum").textContent = `${humRange[0]}–${humRange[1]} %`;
+        $("ins-quality").textContent = `${Math.round(avgQuality * 100)} %`;
       }
 
-      if (elNote && data.recommendation) {
-        elNote.textContent = data.recommendation;
-      }
+      $("ins-note").textContent = data.recommendation;
     } catch {
-      if (elNote) {
-        elNote.textContent = "Không thể tải phân tích từ máy chủ. Kiểm tra kết nối Node-RED.";
-      }
-    } finally {
-      loading = false;
+      $("ins-note").textContent = "Không thể tải phân tích từ máy chủ. Kiểm tra kết nối Node-RED.";
     }
   }
 
-  if (elBtnRefresh) {
-    elBtnRefresh.addEventListener("click", () => loadInsights());
-  }
-
+  $("btn-refresh-insights").addEventListener("click", loadInsights);
   window.addEventListener("hashchange", () => {
-    if (location.hash.includes("lich-su")) {
-      loadInsights();
-    }
+    if (location.hash.includes("lich-su")) loadInsights();
   });
 
   loadInsights();

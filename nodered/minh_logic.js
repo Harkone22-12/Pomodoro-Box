@@ -1,43 +1,27 @@
-// Pure JS logic for Minh's Node-RED backend function nodes (YCCB, YC5, YC11).
-// Tested with `node --test nodered/minh_logic.test.js`.
+// Logic JS thuần dùng chung/đối chiếu 1-1 với các function node trong flows_minh.json.
+// Chạy kiểm tra: `node --test nodered/minh_logic.test.js`.
 
-/** Validate DHT22 MQTT payload and attach an ISO timestamp. */
+/** Kiểm tra nhanh gói tin DHT22 từ ESP32 và gắn thời gian ISO. */
 function validateDht(payload, ts = new Date().toISOString()) {
-  if (!payload || typeof payload !== "object") return null;
-  const { temp, hum } = payload;
+  const { temp, hum } = payload || {};
   if (typeof temp !== "number" || typeof hum !== "number") return null;
-  if (!Number.isFinite(temp) || !Number.isFinite(hum)) return null;
-  if (temp < -40 || temp > 80 || hum < 0 || hum > 100) return null;
   return { temp, hum, ts };
 }
 
-/** Wrap a validated DHT22 reading into the WebSocket envelope for the Web UI. */
+/** Đóng gói bản tin gửi qua WebSocket /ws/telemetry. */
 function formatWsDht(reading) {
-  if (!reading || typeof reading !== "object") return null;
-  const { temp, hum, ts } = reading;
-  if (typeof temp !== "number" || typeof hum !== "number" || !ts) return null;
-  return { type: "dht", data: { temp, hum, ts } };
+  if (!reading) return null;
+  return { type: "dht", data: { temp: reading.temp, hum: reading.hum, ts: reading.ts } };
 }
 
 function round1(val) {
   return Math.round(val * 10) / 10;
 }
 
-/** Format Supabase sensor_data rows into summary stats and REST API time-series points. */
+/** Tính thống kê 24h và danh sách điểm vẽ biểu đồ từ bảng sensor_data (YC5). */
 function formatChart24h(rows) {
-  const validRows = Array.isArray(rows)
-    ? rows.filter(
-        (r) =>
-          r &&
-          typeof r.temp === "number" &&
-          Number.isFinite(r.temp) &&
-          typeof r.hum === "number" &&
-          Number.isFinite(r.hum) &&
-          Boolean(r.created_at)
-      )
-    : [];
-
-  if (validRows.length === 0) {
+  const list = Array.isArray(rows) ? rows : [];
+  if (list.length === 0) {
     return {
       summary: { avgTemp: 0, minTemp: 0, maxTemp: 0, avgHum: 0, count: 0 },
       points: [],
@@ -46,11 +30,11 @@ function formatChart24h(rows) {
 
   let sumTemp = 0;
   let sumHum = 0;
-  let minTemp = Infinity;
-  let maxTemp = -Infinity;
+  let minTemp = list[0].temp;
+  let maxTemp = list[0].temp;
   const points = [];
 
-  for (const r of validRows) {
+  for (const r of list) {
     sumTemp += r.temp;
     sumHum += r.hum;
     if (r.temp < minTemp) minTemp = r.temp;
@@ -58,52 +42,47 @@ function formatChart24h(rows) {
     points.push({ ts: r.created_at, temp: r.temp, hum: r.hum });
   }
 
-  points.sort((a, b) => new Date(a.ts).getTime() - new Date(b.ts).getTime());
-
   return {
     summary: {
-      avgTemp: round1(sumTemp / validRows.length),
+      avgTemp: round1(sumTemp / list.length),
       minTemp: round1(minTemp),
       maxTemp: round1(maxTemp),
-      avgHum: round1(sumHum / validRows.length),
-      count: validRows.length,
+      avgHum: round1(sumHum / list.length),
+      count: list.length,
     },
     points,
   };
 }
 
-function bestBin(map) {
-  let bestKey = null;
-  let bestAvg = -1;
-  for (const [key, entry] of map.entries()) {
-    const avg = entry.sum / entry.count;
-    if (avg > bestAvg) {
-      bestAvg = avg;
-      bestKey = key;
-    }
-  }
-  return { key: bestKey, avg: bestAvg };
+function addScore(groups, key, min, max, label, q) {
+  if (!groups[key]) groups[key] = { min, max, label, sum: 0, count: 0 };
+  groups[key].sum += q;
+  groups[key].count += 1;
 }
 
-/** Analyze study_sessions to find optimal temp/hum/hour (YC11) in local time (default UTC+7). */
-function analyzeOptimal(sessions, tzOffsetHours = 7) {
-  const valid = Array.isArray(sessions)
-    ? sessions.filter(
-        (s) =>
-          s &&
-          typeof s.duration_min === "number" &&
-          Number.isFinite(s.duration_min) &&
-          typeof s.rating === "number" &&
-          Number.isFinite(s.rating) &&
-          typeof s.avg_temp === "number" &&
-          Number.isFinite(s.avg_temp) &&
-          typeof s.avg_hum === "number" &&
-          Number.isFinite(s.avg_hum) &&
-          s.started_at &&
-          !Number.isNaN(new Date(s.started_at).getTime())
-      )
-    : [];
+function pickBest(groups) {
+  let best = null;
+  let bestAvg = -1;
+  for (const g of Object.values(groups)) {
+    const avg = g.sum / g.count;
+    if (avg > bestAvg) {
+      bestAvg = avg;
+      best = { ...g, avg };
+    }
+  }
+  return best;
+}
 
+/** Phân tích điều kiện học tối ưu từ bảng study_sessions (YC11). */
+function analyzeOptimal(sessions, tzOffsetHours = 7) {
+  const list = Array.isArray(sessions) ? sessions : [];
+
+  // 1. Lọc các phiên đã hoàn thành và có đủ dữ liệu
+  const valid = list.filter(
+    (s) => s.duration_min && s.rating && s.avg_temp != null && s.avg_hum != null && s.started_at
+  );
+
+  // 2. Xử lý khởi đầu lạnh khi ít hơn 5 phiên
   if (valid.length < 5) {
     return {
       coldStart: true,
@@ -114,53 +93,70 @@ function analyzeOptimal(sessions, tzOffsetHours = 7) {
     };
   }
 
-  const tempBins = new Map();
-  const humBins = new Map();
-  const hourBins = new Map();
-  const offsetMs = tzOffsetHours * 3600 * 1000;
+  // 3. Gom nhóm theo nhiệt độ (2°C), độ ẩm (10%), khung giờ (2h)
+  const tempGroups = {};
+  const humGroups = {};
+  const hourGroups = {};
 
   for (const s of valid) {
-    const target = s.target_min > 0 ? s.target_min : 25;
-    const completion = Math.min(1, Math.max(0, s.duration_min / target));
-    const ratingNorm = Math.min(1, Math.max(0, s.rating / 5));
+    const target = s.target_min || 25;
+    const completion = Math.min(1, s.duration_min / target);
+    const ratingNorm = s.rating / 5;
     const q = 0.5 * completion + 0.5 * ratingNorm;
 
     const tLow = Math.floor(s.avg_temp / 2) * 2;
     const hLow = Math.floor(s.avg_hum / 10) * 10;
-    const localHour = new Date(new Date(s.started_at).getTime() + offsetMs).getUTCHours();
+    const localHour = (new Date(s.started_at).getUTCHours() + tzOffsetHours + 24) % 24;
     const hrLow = Math.floor(localHour / 2) * 2;
+    const hrLabel = `${String(hrLow).padStart(2, "0")}:00-${String(hrLow + 2).padStart(2, "0")}:00`;
 
-    const add = (map, key) => {
-      const cur = map.get(key) || { sum: 0, count: 0 };
-      cur.sum += q;
-      cur.count += 1;
-      map.set(key, cur);
-    };
-
-    add(tempBins, `${tLow}-${tLow + 2}`);
-    add(humBins, `${hLow}-${hLow + 10}`);
-    const pad = (n) => String(n).padStart(2, "0");
-    add(hourBins, `${pad(hrLow)}:00-${pad(hrLow + 2)}:00`);
+    addScore(tempGroups, tLow, tLow, tLow + 2, `${tLow}–${tLow + 2}°C`, q);
+    addScore(humGroups, hLow, hLow, hLow + 10, `${hLow}–${hLow + 10}%`, q);
+    addScore(hourGroups, hrLow, hrLow, hrLow + 2, hrLabel, q);
   }
 
-  const bestTemp = bestBin(tempBins);
-  const bestHum = bestBin(humBins);
-  const bestHr = bestBin(hourBins);
-  const tempRange = bestTemp.key.split("-").map(Number);
-  const humRange = bestHum.key.split("-").map(Number);
+  // 4. Chọn nhóm có điểm chất lượng trung bình cao nhất
+  const bestTemp = pickBest(tempGroups);
+  const bestHum = pickBest(humGroups);
+  const bestHr = pickBest(hourGroups);
   const avgQuality = Math.round(((bestTemp.avg + bestHum.avg + bestHr.avg) / 3) * 100) / 100;
 
   return {
     coldStart: false,
     sampleCount: valid.length,
     optimal: {
-      tempRange,
-      humRange,
-      bestHour: bestHr.key,
+      tempRange: [bestTemp.min, bestTemp.max],
+      humRange: [bestHum.min, bestHum.max],
+      bestHour: bestHr.label,
       avgQuality,
     },
-    recommendation: `Điều kiện tối ưu của bạn: ${tempRange[0]}–${tempRange[1]}°C, độ ẩm ${humRange[0]}–${humRange[1]}%, khung giờ vàng ${bestHr.key}.`,
+    recommendation: `Điều kiện tối ưu của bạn: ${bestTemp.label}, độ ẩm ${bestHum.label}, khung giờ vàng ${bestHr.label}.`,
   };
 }
 
-module.exports = { validateDht, formatWsDht, formatChart24h, analyzeOptimal };
+/** Tạo object dòng mới để ghi vào bảng study_sessions (YC4). */
+function buildSessionRow(body = {}, latestDht = {}, now = new Date()) {
+  const durationMin = Number(body.duration_min) || 25;
+  const endedAt = body.ended_at || now.toISOString();
+  const startedAt =
+    body.started_at || new Date(new Date(endedAt).getTime() - durationMin * 60000).toISOString();
+
+  return {
+    rfid_uid: body.rfid_uid || "DEMO_CARD",
+    started_at: startedAt,
+    ended_at: endedAt,
+    target_min: Number(body.target_min) || 25,
+    duration_min: durationMin,
+    rating: Number(body.rating) || 5,
+    avg_temp: body.avg_temp ?? latestDht.temp ?? null,
+    avg_hum: body.avg_hum ?? latestDht.hum ?? null,
+  };
+}
+
+module.exports = {
+  validateDht,
+  formatWsDht,
+  formatChart24h,
+  analyzeOptimal,
+  buildSessionRow,
+};

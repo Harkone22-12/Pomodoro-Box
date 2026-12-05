@@ -4,7 +4,7 @@
         "type": "tab",
         "label": "Minh - Backend (DHT22, Supabase, YC11)",
         "disabled": false,
-        "info": "Node-RED Backend cua Minh: YCCB (study/dht -> WebSocket /ws/telemetry), YC4 (Supabase sensor_data moi 60s), YC5 (GET /api/history), YC11 (GET /api/insights). Khong dung Dashboard 2.0."
+        "info": "Node-RED Backend cua Minh: YCCB (study/dht -> WS /ws/telemetry), YC4 (Supabase sensor_data moi 60s + ghi study_sessions), YC5 (GET /api/history), YC11 (GET /api/insights)."
     },
     {
         "id": "mqtt_in_dht",
@@ -31,10 +31,15 @@
         "id": "fn_validate_dht",
         "type": "function",
         "z": "tab_minh",
-        "name": "validateDht + cache + formatWs",
-        "func": "const payload = msg.payload;\nif (!payload || typeof payload !== 'object') return [null, null];\nconst { temp, hum } = payload;\nif (typeof temp !== 'number' || typeof hum !== 'number') return [null, null];\nif (!Number.isFinite(temp) || !Number.isFinite(hum)) return [null, null];\nif (temp < -40 || temp > 80 || hum < 0 || hum > 100) return [null, null];\n\nconst reading = { temp, hum, ts: new Date().toISOString() };\nflow.set('latestDht', reading);\n\nconst wsMsg = { payload: JSON.stringify({ type: 'dht', data: reading }) };\nconst dbMsg = { payload: reading };\nreturn [wsMsg, dbMsg];",
+        "name": "Cache + tach luong WS & DB",
+        "func": "const { temp, hum } = msg.payload || {};\nif (typeof temp !== 'number' || typeof hum !== 'number') return [null, null];\n\nconst reading = { temp, hum, ts: new Date().toISOString() };\nflow.set('latestDht', reading);\n\nconst wsMsg = { payload: JSON.stringify({ type: 'dht', data: reading }) };\nconst dbMsg = { payload: { temp, hum } };\nreturn [wsMsg, dbMsg];",
         "outputs": 2,
-        "x": 350,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
         "y": 120,
         "wires": [
             [
@@ -85,8 +90,8 @@
         "id": "fn_prep_insert_sensor",
         "type": "function",
         "z": "tab_minh",
-        "name": "Prep Supabase Insert",
-        "func": "const url = env.get('SUPABASE_URL');\nconst key = env.get('SUPABASE_KEY');\nif (!url || !key) {\n  node.warn('Missing SUPABASE_URL or SUPABASE_KEY env var');\n  return null;\n}\nmsg.url = `${url}/rest/v1/sensor_data`;\nmsg.headers = {\n  apikey: key,\n  Authorization: `Bearer ${key}`,\n  'Content-Type': 'application/json',\n  Prefer: 'return=minimal'\n};\nmsg.payload = {\n  temp: msg.payload.temp,\n  hum: msg.payload.hum\n};\nreturn msg;",
+        "name": "Prep POST sensor_data",
+        "func": "const url = env.get('SUPABASE_URL');\nconst key = env.get('SUPABASE_KEY');\nif (!url || !key) return null;\n\nmsg.url = `${url}/rest/v1/sensor_data`;\nmsg.headers = {\n  apikey: key,\n  Authorization: `Bearer ${key}`,\n  'Content-Type': 'application/json',\n  Prefer: 'return=minimal'\n};\nreturn msg;",
         "outputs": 1,
         "timeout": "",
         "noerr": 0,
@@ -117,7 +122,7 @@
         "authType": "",
         "senderr": false,
         "headers": [],
-        "x": 1050,
+        "x": 1060,
         "y": 160,
         "wires": [
             []
@@ -145,8 +150,8 @@
         "id": "fn_get_latest_dht",
         "type": "function",
         "z": "tab_minh",
-        "name": "Read latestDht",
-        "func": "msg.headers = {\n  'Content-Type': 'application/json; charset=utf-8',\n  'Access-Control-Allow-Origin': '*',\n  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',\n  'Access-Control-Allow-Headers': 'Content-Type'\n};\nconst latest = flow.get('latestDht');\nif (!latest) {\n  msg.statusCode = 404;\n  msg.payload = { error: 'Chua co du lieu DHT22' };\n  return msg;\n}\nmsg.statusCode = 200;\nmsg.payload = latest;\nreturn msg;",
+        "name": "Doc cache latestDht",
+        "func": "const latest = flow.get('latestDht');\nif (!latest) {\n  msg.statusCode = 404;\n  msg.payload = { error: 'Chua co du lieu DHT22' };\n  return msg;\n}\nmsg.statusCode = 200;\nmsg.payload = latest;\nreturn msg;",
         "outputs": 1,
         "timeout": "",
         "noerr": 0,
@@ -167,7 +172,10 @@
         "z": "tab_minh",
         "name": "200/404 latest",
         "statusCode": "",
-        "headers": {},
+        "headers": {
+            "Content-Type": "application/json; charset=utf-8",
+            "Access-Control-Allow-Origin": "*"
+        },
         "x": 640,
         "y": 260,
         "wires": []
@@ -180,6 +188,7 @@
         "url": "/api/history",
         "method": "get",
         "upload": false,
+        "skipBodyParsing": false,
         "swaggerDoc": "",
         "x": 140,
         "y": 360,
@@ -194,16 +203,18 @@
         "type": "function",
         "z": "tab_minh",
         "name": "Prep GET history",
-        "func": "const url = env.get('SUPABASE_URL');\nconst key = env.get('SUPABASE_KEY');\nif (!url || !key) {\n  msg.statusCode = 500;\n  msg.headers = {\n    'Content-Type': 'application/json; charset=utf-8',\n    'Access-Control-Allow-Origin': '*'\n  };\n  msg.payload = { error: 'Thieu cau hinh SUPABASE_URL hoac SUPABASE_KEY' };\n  return [null, msg];\n}\nconst hours = Math.min(168, Math.max(1, Number(msg.req && msg.req.query && msg.req.query.hours) || 24));\nconst since = new Date(Date.now() - hours * 3600 * 1000).toISOString();\nmsg.url = `${url}/rest/v1/sensor_data?select=temp,hum,created_at&created_at=gte.${encodeURIComponent(since)}&order=created_at.asc`;\nmsg.headers = {\n  apikey: key,\n  Authorization: `Bearer ${key}`\n};\nreturn [msg, null];",
-        "outputs": 2,
+        "func": "const url = env.get('SUPABASE_URL');\nconst key = env.get('SUPABASE_KEY');\nif (!url || !key) return null;\n\nconst hours = Number(msg.req.query.hours) || 24;\nconst since = new Date(Date.now() - hours * 3600 * 1000).toISOString();\nmsg.url = `${url}/rest/v1/sensor_data?select=temp,hum,created_at&created_at=gte.${encodeURIComponent(since)}&order=created_at.asc`;\nmsg.headers = { apikey: key, Authorization: `Bearer ${key}` };\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
         "x": 360,
         "y": 360,
         "wires": [
             [
                 "http_get_24h"
-            ],
-            [
-                "http_out_history"
             ]
         ]
     },
@@ -224,7 +235,7 @@
         "senderr": false,
         "headers": [],
         "x": 580,
-        "y": 340,
+        "y": 360,
         "wires": [
             [
                 "fn_format_chart_24h"
@@ -236,10 +247,15 @@
         "type": "function",
         "z": "tab_minh",
         "name": "formatChart24h",
-        "func": "msg.headers = {\n  'Content-Type': 'application/json; charset=utf-8',\n  'Access-Control-Allow-Origin': '*',\n  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',\n  'Access-Control-Allow-Headers': 'Content-Type'\n};\nif (msg.statusCode && msg.statusCode >= 400) {\n  msg.statusCode = 502;\n  msg.payload = { error: 'Loi truy van Supabase sensor_data' };\n  return msg;\n}\nconst rows = Array.isArray(msg.payload) ? msg.payload : [];\nconst valid = rows.filter(r => r && typeof r.temp === 'number' && Number.isFinite(r.temp) && typeof r.hum === 'number' && Number.isFinite(r.hum) && r.created_at);\nconst round1 = (v) => Math.round(v * 10) / 10;\n\nif (valid.length === 0) {\n  msg.statusCode = 200;\n  msg.payload = {\n    summary: { avgTemp: 0, minTemp: 0, maxTemp: 0, avgHum: 0, count: 0 },\n    points: []\n  };\n  return msg;\n}\n\nlet sumTemp = 0, sumHum = 0, minTemp = Infinity, maxTemp = -Infinity;\nconst points = [];\nfor (const r of valid) {\n  sumTemp += r.temp;\n  sumHum += r.hum;\n  if (r.temp < minTemp) minTemp = r.temp;\n  if (r.temp > maxTemp) maxTemp = r.temp;\n  points.push({ ts: r.created_at, temp: r.temp, hum: r.hum });\n}\npoints.sort((a, b) => new Date(a.ts).getTime() - new Date(b.ts).getTime());\n\nmsg.statusCode = 200;\nmsg.payload = {\n  summary: {\n    avgTemp: round1(sumTemp / valid.length),\n    minTemp: round1(minTemp),\n    maxTemp: round1(maxTemp),\n    avgHum: round1(sumHum / valid.length),\n    count: valid.length\n  },\n  points\n};\nreturn msg;",
+        "func": "const rows = Array.isArray(msg.payload) ? msg.payload : [];\nif (rows.length === 0) {\n  msg.payload = {\n    summary: { avgTemp: 0, minTemp: 0, maxTemp: 0, avgHum: 0, count: 0 },\n    points: []\n  };\n  return msg;\n}\n\nconst round1 = (v) => Math.round(v * 10) / 10;\nlet sumTemp = 0;\nlet sumHum = 0;\nlet minTemp = rows[0].temp;\nlet maxTemp = rows[0].temp;\nconst points = [];\n\nfor (const r of rows) {\n  sumTemp += r.temp;\n  sumHum += r.hum;\n  if (r.temp < minTemp) minTemp = r.temp;\n  if (r.temp > maxTemp) maxTemp = r.temp;\n  points.push({ ts: r.created_at, temp: r.temp, hum: r.hum });\n}\n\nmsg.payload = {\n  summary: {\n    avgTemp: round1(sumTemp / rows.length),\n    minTemp: round1(minTemp),\n    maxTemp: round1(maxTemp),\n    avgHum: round1(sumHum / rows.length),\n    count: rows.length\n  },\n  points\n};\nreturn msg;",
         "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
         "x": 800,
-        "y": 340,
+        "y": 360,
         "wires": [
             [
                 "http_out_history"
@@ -250,10 +266,13 @@
         "id": "http_out_history",
         "type": "http response",
         "z": "tab_minh",
-        "name": "REST history response",
-        "statusCode": "",
-        "headers": {},
-        "x": 1040,
+        "name": "200 history",
+        "statusCode": "200",
+        "headers": {
+            "Content-Type": "application/json; charset=utf-8",
+            "Access-Control-Allow-Origin": "*"
+        },
+        "x": 1030,
         "y": 360,
         "wires": []
     },
@@ -265,9 +284,10 @@
         "url": "/api/insights",
         "method": "get",
         "upload": false,
+        "skipBodyParsing": false,
         "swaggerDoc": "",
         "x": 140,
-        "y": 480,
+        "y": 460,
         "wires": [
             [
                 "fn_prep_get_sessions"
@@ -279,16 +299,18 @@
         "type": "function",
         "z": "tab_minh",
         "name": "Prep GET sessions",
-        "func": "const url = env.get('SUPABASE_URL');\nconst key = env.get('SUPABASE_KEY');\nif (!url || !key) {\n  msg.statusCode = 500;\n  msg.headers = {\n    'Content-Type': 'application/json; charset=utf-8',\n    'Access-Control-Allow-Origin': '*'\n  };\n  msg.payload = { error: 'Thieu cau hinh SUPABASE_URL hoac SUPABASE_KEY' };\n  return [null, msg];\n}\nconst rawTz = msg.req && msg.req.query ? Number(msg.req.query.tz) : NaN;\nmsg._tzOffset = Number.isFinite(rawTz) ? rawTz : 7;\nmsg.url = `${url}/rest/v1/study_sessions?select=duration_min,target_min,rating,avg_temp,avg_hum,started_at&order=started_at.desc&limit=200`;\nmsg.headers = {\n  apikey: key,\n  Authorization: `Bearer ${key}`\n};\nreturn [msg, null];",
-        "outputs": 2,
+        "func": "const url = env.get('SUPABASE_URL');\nconst key = env.get('SUPABASE_KEY');\nif (!url || !key) return null;\n\nmsg._tzOffset = Number(msg.req.query.tz) || 7;\nmsg.url = `${url}/rest/v1/study_sessions?select=duration_min,target_min,rating,avg_temp,avg_hum,started_at&order=started_at.desc&limit=200`;\nmsg.headers = { apikey: key, Authorization: `Bearer ${key}` };\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
         "x": 360,
-        "y": 480,
+        "y": 460,
         "wires": [
             [
                 "http_get_sessions"
-            ],
-            [
-                "http_out_insights"
             ]
         ]
     },
@@ -321,8 +343,13 @@
         "type": "function",
         "z": "tab_minh",
         "name": "analyzeOptimal (YC11)",
-        "func": "msg.headers = {\n  'Content-Type': 'application/json; charset=utf-8',\n  'Access-Control-Allow-Origin': '*',\n  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',\n  'Access-Control-Allow-Headers': 'Content-Type'\n};\nif (msg.statusCode && msg.statusCode >= 400) {\n  msg.statusCode = 502;\n  msg.payload = { error: 'Loi truy van Supabase study_sessions' };\n  return msg;\n}\nconst sessions = msg.payload;\nconst tzOffsetHours = typeof msg._tzOffset === 'number' ? msg._tzOffset : 7;\nconst valid = Array.isArray(sessions)\n  ? sessions.filter(\n      (s) =>\n        s &&\n        typeof s.duration_min === 'number' && Number.isFinite(s.duration_min) &&\n        typeof s.rating === 'number' && Number.isFinite(s.rating) &&\n        typeof s.avg_temp === 'number' && Number.isFinite(s.avg_temp) &&\n        typeof s.avg_hum === 'number' && Number.isFinite(s.avg_hum) &&\n        s.started_at && !Number.isNaN(new Date(s.started_at).getTime())\n    )\n  : [];\n\nmsg.statusCode = 200;\nif (valid.length < 5) {\n  msg.payload = {\n    coldStart: true,\n    sampleCount: valid.length,\n    optimal: null,\n    recommendation: 'Chưa đủ dữ liệu phiên học (cần tối thiểu 5 phiên). Khuyến nghị mặc định: 24–27°C, độ ẩm 50–65%.'\n  };\n  return msg;\n}\n\nfunction bestBin(map) {\n  let bestKey = null, bestAvg = -1;\n  for (const [key, entry] of map.entries()) {\n    const avg = entry.sum / entry.count;\n    if (avg > bestAvg) { bestAvg = avg; bestKey = key; }\n  }\n  return { key: bestKey, avg: bestAvg };\n}\n\nconst tempBins = new Map(), humBins = new Map(), hourBins = new Map();\nconst offsetMs = tzOffsetHours * 3600 * 1000;\nfor (const s of valid) {\n  const target = s.target_min > 0 ? s.target_min : 25;\n  const completion = Math.min(1, Math.max(0, s.duration_min / target));\n  const ratingNorm = Math.min(1, Math.max(0, s.rating / 5));\n  const q = 0.5 * completion + 0.5 * ratingNorm;\n  const tLow = Math.floor(s.avg_temp / 2) * 2;\n  const hLow = Math.floor(s.avg_hum / 10) * 10;\n  const localHour = new Date(new Date(s.started_at).getTime() + offsetMs).getUTCHours();\n  const hrLow = Math.floor(localHour / 2) * 2;\n  const add = (map, key) => {\n    const cur = map.get(key) || { sum: 0, count: 0 };\n    cur.sum += q;\n    cur.count += 1;\n    map.set(key, cur);\n  };\n  add(tempBins, `${tLow}-${tLow + 2}`);\n  add(humBins, `${hLow}-${hLow + 10}`);\n  const pad = (n) => String(n).padStart(2, '0');\n  add(hourBins, `${pad(hrLow)}:00-${pad(hrLow + 2)}:00`);\n}\n\nconst bestTemp = bestBin(tempBins);\nconst bestHum = bestBin(humBins);\nconst bestHr = bestBin(hourBins);\nconst tempRange = bestTemp.key.split('-').map(Number);\nconst humRange = bestHum.key.split('-').map(Number);\nconst avgQuality = Math.round(((bestTemp.avg + bestHum.avg + bestHr.avg) / 3) * 100) / 100;\n\nmsg.payload = {\n  coldStart: false,\n  sampleCount: valid.length,\n  optimal: { tempRange, humRange, bestHour: bestHr.key, avgQuality },\n  recommendation: `Điều kiện tối ưu của bạn: ${tempRange[0]}–${tempRange[1]}°C, độ ẩm ${humRange[0]}–${humRange[1]}%, khung giờ vàng ${bestHr.key}.`\n};\nreturn msg;",
+        "func": "const sessions = Array.isArray(msg.payload) ? msg.payload : [];\nconst tz = msg._tzOffset || 7;\n\n// 1. Loc cac phien da hoan thanh va co du du lieu\nconst valid = sessions.filter(\n  (s) => s.duration_min && s.rating && s.avg_temp != null && s.avg_hum != null && s.started_at\n);\n\n// 2. Neu it hon 5 phien -> tra khuyen nghi mac dinh\nif (valid.length < 5) {\n  msg.payload = {\n    coldStart: true,\n    sampleCount: valid.length,\n    optimal: null,\n    recommendation:\n      'Chưa đủ dữ liệu phiên học (cần tối thiểu 5 phiên). Khuyến nghị mặc định: 24–27°C, độ ẩm 50–65%.'\n  };\n  return msg;\n}\n\n// 3. Gom nhom theo nhiet do (2°C), do am (10%) va khung gio (2h)\nfunction addScore(groups, key, min, max, label, q) {\n  if (!groups[key]) groups[key] = { min, max, label, sum: 0, count: 0 };\n  groups[key].sum += q;\n  groups[key].count += 1;\n}\n\nfunction pickBest(groups) {\n  let best = null;\n  let bestAvg = -1;\n  for (const g of Object.values(groups)) {\n    const avg = g.sum / g.count;\n    if (avg > bestAvg) {\n      bestAvg = avg;\n      best = { ...g, avg };\n    }\n  }\n  return best;\n}\n\nconst tempGroups = {};\nconst humGroups = {};\nconst hourGroups = {};\n\nfor (const s of valid) {\n  const target = s.target_min || 25;\n  const completion = Math.min(1, s.duration_min / target);\n  const ratingNorm = s.rating / 5;\n  const q = 0.5 * completion + 0.5 * ratingNorm;\n\n  const tLow = Math.floor(s.avg_temp / 2) * 2;\n  const hLow = Math.floor(s.avg_hum / 10) * 10;\n  const localHour = (new Date(s.started_at).getUTCHours() + tz + 24) % 24;\n  const hrLow = Math.floor(localHour / 2) * 2;\n  const hrLabel = `${String(hrLow).padStart(2, '0')}:00-${String(hrLow + 2).padStart(2, '0')}:00`;\n\n  addScore(tempGroups, tLow, tLow, tLow + 2, `${tLow}–${tLow + 2}°C`, q);\n  addScore(humGroups, hLow, hLow, hLow + 10, `${hLow}–${hLow + 10}%`, q);\n  addScore(hourGroups, hrLow, hrLow, hrLow + 2, hrLabel, q);\n}\n\n// 4. Chon nhom co diem chat luong trung binh cao nhat\nconst bestTemp = pickBest(tempGroups);\nconst bestHum = pickBest(humGroups);\nconst bestHr = pickBest(hourGroups);\nconst avgQuality = Math.round(((bestTemp.avg + bestHum.avg + bestHr.avg) / 3) * 100) / 100;\n\nmsg.payload = {\n  coldStart: false,\n  sampleCount: valid.length,\n  optimal: {\n    tempRange: [bestTemp.min, bestTemp.max],\n    humRange: [bestHum.min, bestHum.max],\n    bestHour: bestHr.label,\n    avgQuality\n  },\n  recommendation: `Điều kiện tối ưu của bạn: ${bestTemp.label}, độ ẩm ${bestHum.label}, khung giờ vàng ${bestHr.label}.`\n};\nreturn msg;",
         "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
         "x": 810,
         "y": 460,
         "wires": [
@@ -335,11 +362,90 @@
         "id": "http_out_insights",
         "type": "http response",
         "z": "tab_minh",
-        "name": "REST insights response",
-        "statusCode": "",
-        "headers": {},
-        "x": 1050,
-        "y": 480,
+        "name": "200 insights",
+        "statusCode": "200",
+        "headers": {
+            "Content-Type": "application/json; charset=utf-8",
+            "Access-Control-Allow-Origin": "*"
+        },
+        "x": 1040,
+        "y": 460,
+        "wires": []
+    },
+    {
+        "id": "http_in_sessions_post",
+        "type": "http in",
+        "z": "tab_minh",
+        "name": "POST /api/sessions",
+        "url": "/api/sessions",
+        "method": "post",
+        "upload": false,
+        "skipBodyParsing": false,
+        "swaggerDoc": "",
+        "x": 150,
+        "y": 560,
+        "wires": [
+            [
+                "fn_prep_insert_session"
+            ]
+        ]
+    },
+    {
+        "id": "fn_prep_insert_session",
+        "type": "function",
+        "z": "tab_minh",
+        "name": "Prep POST study_sessions",
+        "func": "const url = env.get('SUPABASE_URL');\nconst key = env.get('SUPABASE_KEY');\nif (!url || !key) return null;\n\nconst b = msg.payload || {};\nconst latest = flow.get('latestDht') || {};\nconst durationMin = Number(b.duration_min) || 25;\nconst endedAt = b.ended_at || new Date().toISOString();\nconst startedAt = b.started_at || new Date(new Date(endedAt).getTime() - durationMin * 60000).toISOString();\n\nmsg.url = `${url}/rest/v1/study_sessions`;\nmsg.headers = {\n  apikey: key,\n  Authorization: `Bearer ${key}`,\n  'Content-Type': 'application/json',\n  Prefer: 'return=representation'\n};\nmsg.payload = {\n  rfid_uid: b.rfid_uid || 'DEMO_CARD',\n  started_at: startedAt,\n  ended_at: endedAt,\n  target_min: Number(b.target_min) || 25,\n  duration_min: durationMin,\n  rating: Number(b.rating) || 5,\n  avg_temp: b.avg_temp ?? latest.temp ?? null,\n  avg_hum: b.avg_hum ?? latest.hum ?? null\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 560,
+        "wires": [
+            [
+                "http_post_session"
+            ]
+        ]
+    },
+    {
+        "id": "http_post_session",
+        "type": "http request",
+        "z": "tab_minh",
+        "name": "POST study_sessions",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 660,
+        "y": 560,
+        "wires": [
+            [
+                "http_out_session"
+            ]
+        ]
+    },
+    {
+        "id": "http_out_session",
+        "type": "http response",
+        "z": "tab_minh",
+        "name": "201 session",
+        "statusCode": "201",
+        "headers": {
+            "Content-Type": "application/json; charset=utf-8",
+            "Access-Control-Allow-Origin": "*"
+        },
+        "x": 900,
+        "y": 560,
         "wires": []
     },
     {
@@ -353,27 +459,7 @@
         "skipBodyParsing": false,
         "swaggerDoc": "",
         "x": 140,
-        "y": 580,
-        "wires": [
-            [
-                "fn_cors_preflight"
-            ]
-        ]
-    },
-    {
-        "id": "fn_cors_preflight",
-        "type": "function",
-        "z": "tab_minh",
-        "name": "CORS 204",
-        "func": "msg.statusCode = 204;\nmsg.headers = {\n  'Access-Control-Allow-Origin': '*',\n  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',\n  'Access-Control-Allow-Headers': 'Content-Type'\n};\nmsg.payload = '';\nreturn msg;",
-        "outputs": 1,
-        "timeout": "",
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 360,
-        "y": 580,
+        "y": 660,
         "wires": [
             [
                 "http_out_cors"
@@ -385,10 +471,14 @@
         "type": "http response",
         "z": "tab_minh",
         "name": "204 CORS",
-        "statusCode": "",
-        "headers": {},
-        "x": 570,
-        "y": 580,
+        "statusCode": "204",
+        "headers": {
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type"
+        },
+        "x": 370,
+        "y": 660,
         "wires": []
     },
     {
