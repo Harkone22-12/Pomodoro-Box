@@ -70,7 +70,24 @@ test("analyzeOptimal tìm đúng khoảng nhiệt, ẩm và khung giờ vàng UT
   assert.deepEqual(res.optimal.tempRange, [24, 26]);
   assert.deepEqual(res.optimal.humRange, [50, 60]);
   assert.equal(res.optimal.bestHour, "20:00-22:00");
-  assert.ok(res.optimal.avgQuality > 0.9);
+  assert.ok(res.optimal.avgQuality > 0.8 && res.optimal.avgQuality < 0.95);
+});
+
+test("analyzeOptimal dùng Bayesian Average (m=3) để tránh bin ít mẫu thắng oan", () => {
+  const sessions = [
+    // 4 phiên tốt ở 24-26°C (q = 0.9)
+    { started_at: "2026-11-26T13:00:00Z", duration_min: 25, target_min: 25, rating: 4, avg_temp: 25.0, avg_hum: 55 },
+    { started_at: "2026-11-25T13:00:00Z", duration_min: 25, target_min: 25, rating: 4, avg_temp: 25.2, avg_hum: 56 },
+    { started_at: "2026-11-24T13:00:00Z", duration_min: 25, target_min: 25, rating: 4, avg_temp: 24.8, avg_hum: 54 },
+    { started_at: "2026-11-23T13:00:00Z", duration_min: 25, target_min: 25, rating: 4, avg_temp: 25.5, avg_hum: 58 },
+    // 1 phiên ăn may ở 30-32°C (q = 1.0)
+    { started_at: "2026-11-22T07:00:00Z", duration_min: 25, target_min: 25, rating: 5, avg_temp: 30.5, avg_hum: 75 },
+    // 2 phiên kém ở 32-34°C để kéo globalMean xuống (q = 0.4)
+    { started_at: "2026-11-21T07:00:00Z", duration_min: 10, target_min: 25, rating: 2, avg_temp: 32.5, avg_hum: 82 },
+    { started_at: "2026-11-20T07:00:00Z", duration_min: 10, target_min: 25, rating: 2, avg_temp: 33.0, avg_hum: 85 },
+  ];
+  const res = analyzeOptimal(sessions);
+  assert.deepEqual(res.optimal.tempRange, [24, 26]);
 });
 
 test("buildSessionRow tự điền giá trị mặc định từ latestDht khi nhập tối giản", () => {

@@ -60,11 +60,11 @@ function addScore(groups, key, min, max, label, q) {
   groups[key].count += 1;
 }
 
-function pickBest(groups) {
+function pickBest(groups, globalMean, m = 3) {
   let best = null;
   let bestAvg = -1;
   for (const g of Object.values(groups)) {
-    const avg = g.sum / g.count;
+    const avg = (g.sum + m * globalMean) / (g.count + m);
     if (avg > bestAvg) {
       bestAvg = avg;
       best = { ...g, avg };
@@ -97,12 +97,14 @@ function analyzeOptimal(sessions, tzOffsetHours = 7) {
   const tempGroups = {};
   const humGroups = {};
   const hourGroups = {};
+  let totalQ = 0;
 
   for (const s of valid) {
     const target = s.target_min || 25;
     const completion = Math.min(1, s.duration_min / target);
     const ratingNorm = s.rating / 5;
     const q = 0.5 * completion + 0.5 * ratingNorm;
+    totalQ += q;
 
     const tLow = Math.floor(s.avg_temp / 2) * 2;
     const hLow = Math.floor(s.avg_hum / 10) * 10;
@@ -115,10 +117,11 @@ function analyzeOptimal(sessions, tzOffsetHours = 7) {
     addScore(hourGroups, hrLow, hrLow, hrLow + 2, hrLabel, q);
   }
 
-  // 4. Chọn nhóm có điểm chất lượng trung bình cao nhất
-  const bestTemp = pickBest(tempGroups);
-  const bestHum = pickBest(humGroups);
-  const bestHr = pickBest(hourGroups);
+  // 4. Chọn nhóm có điểm Bayesian Average cao nhất (m = 3)
+  const globalMean = totalQ / valid.length;
+  const bestTemp = pickBest(tempGroups, globalMean);
+  const bestHum = pickBest(humGroups, globalMean);
+  const bestHr = pickBest(hourGroups, globalMean);
   const avgQuality = Math.round(((bestTemp.avg + bestHum.avg + bestHr.avg) / 3) * 100) / 100;
 
   return {
