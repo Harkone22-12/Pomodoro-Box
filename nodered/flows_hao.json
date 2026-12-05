@@ -1,0 +1,209 @@
+[
+    {
+        "id": "43afd2d2437a91b7",
+        "type": "tab",
+        "label": "LaHao - Backend",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "e59b86468b3fd228",
+        "type": "http in",
+        "z": "43afd2d2437a91b7",
+        "name": "",
+        "url": "/api/timer",
+        "method": "post",
+        "upload": false,
+        "skipBodyParsing": false,
+        "swaggerDoc": "",
+        "x": 420,
+        "y": 300,
+        "wires": [
+            [
+                "aa1b6ed3127ac910"
+            ]
+        ]
+    },
+    {
+        "id": "aa1b6ed3127ac910",
+        "type": "function",
+        "z": "43afd2d2437a91b7",
+        "name": "validate minutes",
+        "func": "const min = msg.payload && msg.payload.minutes;\nif (!Number.isInteger(min) || min <= 0 || min > 120) {\n  msg.statusCode = 400;\n  msg.payload = { error: \"minutes phải là số nguyên tu 1 den 120\" };\n  return [null, msg];   \n}\n\nmsg.payload = {minutes: min};\n\nreturn [msg, null];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 660,
+        "y": 300,
+        "wires": [
+            [
+                "41eb134b2bd453aa",
+                "56ddc4bae2f40d36"
+            ],
+            [
+                "3a7cbbb761e46cf6"
+            ]
+        ]
+    },
+    {
+        "id": "41eb134b2bd453aa",
+        "type": "mqtt out",
+        "z": "43afd2d2437a91b7",
+        "name": "Timer",
+        "topic": "study/timer",
+        "qos": "1",
+        "retain": "false",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "mqtt_broker_minh",
+        "x": 890,
+        "y": 240,
+        "wires": []
+    },
+    {
+        "id": "3a7cbbb761e46cf6",
+        "type": "http response",
+        "z": "43afd2d2437a91b7",
+        "name": "Sai",
+        "statusCode": "400",
+        "headers": {
+            "Access-Control-Allow-Origin": "*"
+        },
+        "x": 890,
+        "y": 360,
+        "wires": []
+    },
+    {
+        "id": "56ddc4bae2f40d36",
+        "type": "http response",
+        "z": "43afd2d2437a91b7",
+        "name": "Dung",
+        "statusCode": "200",
+        "headers": {
+            "Access-Control-Allow-Origin": "*"
+        },
+        "x": 890,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "79f7498595d97037",
+        "type": "http in",
+        "z": "43afd2d2437a91b7",
+        "name": "",
+        "url": "/api/lcd",
+        "method": "post",
+        "upload": false,
+        "skipBodyParsing": false,
+        "swaggerDoc": "",
+        "x": 410,
+        "y": 480,
+        "wires": [
+            [
+                "d3bc650e17c22745"
+            ]
+        ]
+    },
+    {
+        "id": "d3bc650e17c22745",
+        "type": "function",
+        "z": "43afd2d2437a91b7",
+        "name": "Validate text",
+        "func": "const mes = msg.payload && msg.payload.text;\nif (typeof mes !== \"string\" || mes.trim() === \"\" || mes.trim().length > 16)\n{\n    msg.statusCode = 400;\n    msg.payload = { error: \"text phải là chuỗi 1–16 ký tự\" };\n    return [null, msg];\n}\nmsg.payload = {text: mes.trim()};\nreturn [msg, null];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 590,
+        "y": 480,
+        "wires": [
+            [
+                "984b13b32db85258",
+                "cb093b270608d718"
+            ],
+            [
+                "377a932749f062d3"
+            ]
+        ]
+    },
+    {
+        "id": "984b13b32db85258",
+        "type": "mqtt out",
+        "z": "43afd2d2437a91b7",
+        "name": "LCD",
+        "topic": "study/lcd",
+        "qos": "1",
+        "retain": "false",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "mqtt_broker_minh",
+        "x": 810,
+        "y": 440,
+        "wires": []
+    },
+    {
+        "id": "cb093b270608d718",
+        "type": "http response",
+        "z": "43afd2d2437a91b7",
+        "name": "Dung",
+        "statusCode": "200",
+        "headers": {
+            "Access-Control-Allow-Origin": "*"
+        },
+        "x": 810,
+        "y": 500,
+        "wires": []
+    },
+    {
+        "id": "377a932749f062d3",
+        "type": "http response",
+        "z": "43afd2d2437a91b7",
+        "name": "Sai",
+        "statusCode": "400",
+        "headers": {
+            "Access-Control-Allow-Origin": "*"
+        },
+        "x": 810,
+        "y": 540,
+        "wires": []
+    },
+    {
+        "id": "mqtt_broker_minh",
+        "type": "mqtt-broker",
+        "name": "MQTT Broker",
+        "broker": "localhost",
+        "port": "1883",
+        "clientid": "nodered-study-station",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    }
+]
