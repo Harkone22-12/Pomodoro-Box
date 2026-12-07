@@ -1,517 +1,1057 @@
 [
-    {
-        "id": "tab_minh",
-        "type": "tab",
-        "label": "Minh - Backend (DHT22, Supabase, YC11)",
-        "disabled": false,
-        "info": "Node-RED Backend cua Minh: YCCB (study/dht -> WS /ws/telemetry), YC4 (Supabase sensor_data moi 60s + ghi study_sessions), YC5 (GET /api/history), YC11 (GET /api/insights)."
+  {
+    "id": "tab_minh",
+    "type": "tab",
+    "label": "Minh - Backend (DHT22, Supabase, YC11)",
+    "disabled": false,
+    "info": "Node-RED Backend cua Minh: YCCB (study/dht -> WS /ws/telemetry), YC4 (Supabase sensor_data moi 60s + GET/POST /api/sessions), YC5 (GET /api/history), YC11 (GET /api/insights). Dung chung luong Supabase REST (link call) va 1 node JSON Response."
+  },
+  {
+    "id": "mqtt_in_dht",
+    "type": "mqtt in",
+    "z": "tab_minh",
+    "name": "study/dht",
+    "topic": "study/dht",
+    "qos": "0",
+    "datatype": "json",
+    "broker": "mqtt_broker_minh",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 120,
+    "y": 120,
+    "wires": [
+      [
+        "fn_validate_dht"
+      ]
+    ]
+  },
+  {
+    "id": "fn_validate_dht",
+    "type": "function",
+    "z": "tab_minh",
+    "name": "Cache + tach luong WS & DB",
+    "func": "const { temp, hum } = msg.payload || {};\nif (typeof temp !== 'number' || typeof hum !== 'number') return [null, null];\n\nconst reading = { temp, hum, ts: new Date().toISOString() };\nflow.set('latestDht', reading);\n\nconst wsMsg = { payload: JSON.stringify({ type: 'dht', data: reading }) };\nconst dbMsg = {\n  method: 'POST',\n  path: 'sensor_data',\n  prefer: 'return=minimal',\n  payload: { temp, hum }\n};\nreturn [wsMsg, dbMsg];",
+    "outputs": 2,
+    "timeout": "",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 340,
+    "y": 120,
+    "wires": [
+      [
+        "ws_out_telemetry",
+        "fn_ui_dht_live"
+      ],
+      [
+        "rate_limit_60s"
+      ]
+    ]
+  },
+  {
+    "id": "ws_out_telemetry",
+    "type": "websocket out",
+    "z": "tab_minh",
+    "name": "WS /ws/telemetry",
+    "server": "ws_listener_telemetry",
+    "client": "",
+    "x": 600,
+    "y": 80,
+    "wires": []
+  },
+  {
+    "id": "rate_limit_60s",
+    "type": "delay",
+    "z": "tab_minh",
+    "name": "1 msg / 60s",
+    "pauseType": "rate",
+    "timeout": "5",
+    "timeoutUnits": "seconds",
+    "rate": "1",
+    "nbRateUnits": "60",
+    "rateUnits": "second",
+    "randomFirst": "1",
+    "randomLast": "5",
+    "randomUnits": "seconds",
+    "drop": true,
+    "allowrate": false,
+    "outputs": 1,
+    "x": 580,
+    "y": 160,
+    "wires": [
+      [
+        "call_supa_sensor"
+      ]
+    ]
+  },
+  {
+    "id": "call_supa_sensor",
+    "type": "link call",
+    "z": "tab_minh",
+    "name": "Supabase",
+    "links": [
+      "link_in_supa"
+    ],
+    "linkType": "static",
+    "timeout": "30",
+    "x": 790,
+    "y": 160,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "http_in_dht_latest",
+    "type": "http in",
+    "z": "tab_minh",
+    "name": "GET /api/dht/latest",
+    "url": "/api/dht/latest",
+    "method": "get",
+    "upload": false,
+    "skipBodyParsing": false,
+    "swaggerDoc": "",
+    "x": 150,
+    "y": 260,
+    "wires": [
+      [
+        "fn_get_latest_dht"
+      ]
+    ]
+  },
+  {
+    "id": "fn_get_latest_dht",
+    "type": "function",
+    "z": "tab_minh",
+    "name": "Doc cache latestDht",
+    "func": "const latest = flow.get('latestDht');\nmsg.statusCode = latest ? 200 : 404;\nmsg.payload = latest || { error: 'Chua co du lieu DHT22' };\nreturn msg;",
+    "outputs": 1,
+    "timeout": "",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 400,
+    "y": 260,
+    "wires": [
+      [
+        "http_out_json"
+      ]
+    ]
+  },
+  {
+    "id": "http_in_history",
+    "type": "http in",
+    "z": "tab_minh",
+    "name": "GET /api/history",
+    "url": "/api/history",
+    "method": "get",
+    "upload": false,
+    "skipBodyParsing": false,
+    "swaggerDoc": "",
+    "x": 140,
+    "y": 340,
+    "wires": [
+      [
+        "fn_prep_get_24h"
+      ]
+    ]
+  },
+  {
+    "id": "fn_prep_get_24h",
+    "type": "function",
+    "z": "tab_minh",
+    "name": "Prep GET history",
+    "func": "const hours = Number(msg.req.query.hours) || 24;\nconst since = new Date(Date.now() - hours * 3600 * 1000).toISOString();\nmsg.method = 'GET';\nmsg.path = `sensor_data?select=temp,hum,created_at&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc&limit=1000`;\nreturn msg;",
+    "outputs": 1,
+    "timeout": "",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 360,
+    "y": 340,
+    "wires": [
+      [
+        "call_supa_history"
+      ]
+    ]
+  },
+  {
+    "id": "call_supa_history",
+    "type": "link call",
+    "z": "tab_minh",
+    "name": "Supabase",
+    "links": [
+      "link_in_supa"
+    ],
+    "linkType": "static",
+    "timeout": "30",
+    "x": 560,
+    "y": 340,
+    "wires": [
+      [
+        "fn_format_chart_24h"
+      ]
+    ]
+  },
+  {
+    "id": "fn_format_chart_24h",
+    "type": "function",
+    "z": "tab_minh",
+    "name": "formatChart24h",
+    "func": "if (msg.statusCode >= 400) return msg;\n\nconst rows = Array.isArray(msg.payload) ? msg.payload.slice().reverse() : [];\nif (rows.length === 0) {\n  msg.payload = { summary: { avgTemp: 0, minTemp: 0, maxTemp: 0, avgHum: 0, count: 0 }, points: [] };\n  return msg;\n}\n\nconst round1 = (v) => Math.round(v * 10) / 10;\nlet sumTemp = 0, sumHum = 0, minTemp = rows[0].temp, maxTemp = rows[0].temp;\nconst points = rows.map((r) => {\n  sumTemp += r.temp;\n  sumHum += r.hum;\n  if (r.temp < minTemp) minTemp = r.temp;\n  if (r.temp > maxTemp) maxTemp = r.temp;\n  return { ts: r.created_at, temp: r.temp, hum: r.hum };\n});\n\nmsg.payload = {\n  summary: {\n    avgTemp: round1(sumTemp / rows.length),\n    minTemp: round1(minTemp),\n    maxTemp: round1(maxTemp),\n    avgHum: round1(sumHum / rows.length),\n    count: rows.length\n  },\n  points\n};\nreturn msg;",
+    "outputs": 1,
+    "timeout": "",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 780,
+    "y": 340,
+    "wires": [
+      [
+        "http_out_json",
+        "fn_ui_chart_24h"
+      ]
+    ]
+  },
+  {
+    "id": "http_in_insights",
+    "type": "http in",
+    "z": "tab_minh",
+    "name": "GET /api/insights",
+    "url": "/api/insights",
+    "method": "get",
+    "upload": false,
+    "skipBodyParsing": false,
+    "swaggerDoc": "",
+    "x": 140,
+    "y": 420,
+    "wires": [
+      [
+        "fn_prep_get_sessions"
+      ]
+    ]
+  },
+  {
+    "id": "fn_prep_get_sessions",
+    "type": "function",
+    "z": "tab_minh",
+    "name": "Prep GET insights",
+    "func": "const parsedTz = Number(msg.req.query.tz);\nmsg._tzOffset = Number.isFinite(parsedTz) ? parsedTz : 7;\nmsg.method = 'GET';\nmsg.path = 'study_sessions?select=duration_min,target_min,rating,avg_temp,avg_hum,started_at&order=started_at.desc&limit=200';\nreturn msg;",
+    "outputs": 1,
+    "timeout": "",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 360,
+    "y": 420,
+    "wires": [
+      [
+        "call_supa_insights"
+      ]
+    ]
+  },
+  {
+    "id": "call_supa_insights",
+    "type": "link call",
+    "z": "tab_minh",
+    "name": "Supabase",
+    "links": [
+      "link_in_supa"
+    ],
+    "linkType": "static",
+    "timeout": "30",
+    "x": 560,
+    "y": 420,
+    "wires": [
+      [
+        "fn_analyze_optimal"
+      ]
+    ]
+  },
+  {
+    "id": "fn_analyze_optimal",
+    "type": "function",
+    "z": "tab_minh",
+    "name": "analyzeOptimal (YC11)",
+    "func": "if (msg.statusCode >= 400) return msg;\n\nconst sessions = Array.isArray(msg.payload) ? msg.payload : [];\nconst tz = typeof msg._tzOffset === 'number' ? msg._tzOffset : 7;\n\n// 1. Loc cac phien da hoan thanh va co du du lieu\nconst valid = sessions.filter(\n  (s) => s.duration_min && s.rating && s.avg_temp != null && s.avg_hum != null && s.started_at\n);\n\n// 2. Neu it hon 5 phien -> tra khuyen nghi mac dinh\nif (valid.length < 5) {\n  msg.payload = {\n    coldStart: true,\n    sampleCount: valid.length,\n    optimal: null,\n    recommendation:\n      'Chưa đủ dữ liệu phiên học (cần tối thiểu 5 phiên). Khuyến nghị mặc định: 24–27°C, độ ẩm 50–65%.'\n  };\n  return msg;\n}\n\n// 3. Gom nhom theo nhiet do (2°C), do am (10%) va khung gio (2h)\nfunction addScore(groups, key, min, max, label, q) {\n  if (!groups[key]) groups[key] = { min, max, label, sum: 0, count: 0 };\n  groups[key].sum += q;\n  groups[key].count += 1;\n}\n\nfunction pickBest(groups, globalMean, m = 3) {\n  let best = null;\n  let bestAvg = -1;\n  for (const g of Object.values(groups)) {\n    const avg = (g.sum + m * globalMean) / (g.count + m);\n    if (avg > bestAvg) {\n      bestAvg = avg;\n      best = { ...g, avg };\n    }\n  }\n  return best;\n}\n\nconst tempGroups = {};\nconst humGroups = {};\nconst hourGroups = {};\nlet totalQ = 0;\n\nfor (const s of valid) {\n  const target = s.target_min || 25;\n  const completion = Math.min(1, s.duration_min / target);\n  const ratingNorm = s.rating / 5;\n  const q = 0.5 * completion + 0.5 * ratingNorm;\n  totalQ += q;\n\n  const tLow = Math.floor(s.avg_temp / 2) * 2;\n  const hLow = Math.floor(s.avg_hum / 10) * 10;\n  const localHour = (new Date(s.started_at).getUTCHours() + tz + 24) % 24;\n  const hrLow = Math.floor(localHour / 2) * 2;\n  const hrLabel = `${String(hrLow).padStart(2, '0')}:00-${String(hrLow + 2).padStart(2, '0')}:00`;\n\n  addScore(tempGroups, tLow, tLow, tLow + 2, `${tLow}–${tLow + 2}°C`, q);\n  addScore(humGroups, hLow, hLow, hLow + 10, `${hLow}–${hLow + 10}%`, q);\n  addScore(hourGroups, hrLow, hrLow, hrLow + 2, hrLabel, q);\n}\n\n// 4. Chon nhom co diem Bayesian Average cao nhat (m = 3)\nconst globalMean = totalQ / valid.length;\nconst bestTemp = pickBest(tempGroups, globalMean);\nconst bestHum = pickBest(humGroups, globalMean);\nconst bestHr = pickBest(hourGroups, globalMean);\nconst avgQuality = Math.round(((bestTemp.avg + bestHum.avg + bestHr.avg) / 3) * 100) / 100;\n\nmsg.payload = {\n  coldStart: false,\n  sampleCount: valid.length,\n  optimal: {\n    tempRange: [bestTemp.min, bestTemp.max],\n    humRange: [bestHum.min, bestHum.max],\n    bestHour: bestHr.label,\n    avgQuality\n  },\n  recommendation: `Điều kiện tối ưu của bạn: ${bestTemp.label}, độ ẩm ${bestHum.label}, khung giờ vàng ${bestHr.label}.`\n};\nreturn msg;",
+    "outputs": 1,
+    "timeout": "",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 790,
+    "y": 420,
+    "wires": [
+      [
+        "http_out_json",
+        "fn_ui_insights"
+      ]
+    ]
+  },
+  {
+    "id": "http_in_sessions_get",
+    "type": "http in",
+    "z": "tab_minh",
+    "name": "GET /api/sessions",
+    "url": "/api/sessions",
+    "method": "get",
+    "upload": false,
+    "skipBodyParsing": false,
+    "swaggerDoc": "",
+    "x": 150,
+    "y": 500,
+    "wires": [
+      [
+        "fn_prep_list_sessions"
+      ]
+    ]
+  },
+  {
+    "id": "fn_prep_list_sessions",
+    "type": "function",
+    "z": "tab_minh",
+    "name": "Prep GET sessions",
+    "func": "const limit = Math.min(100, Math.max(1, Number(msg.req.query.limit) || 30));\nmsg.method = 'GET';\nmsg.path = `study_sessions?select=id,rfid_uid,started_at,ended_at,target_min,duration_min,rating,avg_temp,avg_hum&order=started_at.desc&limit=${limit}`;\nreturn msg;",
+    "outputs": 1,
+    "timeout": "",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 360,
+    "y": 500,
+    "wires": [
+      [
+        "call_supa_list"
+      ]
+    ]
+  },
+  {
+    "id": "call_supa_list",
+    "type": "link call",
+    "z": "tab_minh",
+    "name": "Supabase",
+    "links": [
+      "link_in_supa"
+    ],
+    "linkType": "static",
+    "timeout": "30",
+    "x": 560,
+    "y": 500,
+    "wires": [
+      [
+        "fn_wrap_sessions_list"
+      ]
+    ]
+  },
+  {
+    "id": "fn_wrap_sessions_list",
+    "type": "function",
+    "z": "tab_minh",
+    "name": "Wrap { sessions }",
+    "func": "if (msg.statusCode >= 400) return msg;\nmsg.payload = { sessions: Array.isArray(msg.payload) ? msg.payload : [] };\nreturn msg;",
+    "outputs": 1,
+    "timeout": "",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 780,
+    "y": 500,
+    "wires": [
+      [
+        "http_out_json"
+      ]
+    ]
+  },
+  {
+    "id": "http_in_sessions_post",
+    "type": "http in",
+    "z": "tab_minh",
+    "name": "POST /api/sessions",
+    "url": "/api/sessions",
+    "method": "post",
+    "upload": false,
+    "skipBodyParsing": false,
+    "swaggerDoc": "",
+    "x": 150,
+    "y": 580,
+    "wires": [
+      [
+        "fn_prep_insert_session"
+      ]
+    ]
+  },
+  {
+    "id": "fn_prep_insert_session",
+    "type": "function",
+    "z": "tab_minh",
+    "name": "Prep POST session",
+    "func": "const b = msg.payload || {};\nconst latest = flow.get('latestDht') || {};\nconst durationMin = Math.max(1, Math.round(Number(b.duration_min) || 25));\nconst targetMin = Math.max(1, Math.round(Number(b.target_min) || 25));\nconst rating = b.rating == null ? 5 : Number(b.rating);\nconst endedDate = b.ended_at ? new Date(b.ended_at) : new Date();\nconst startedDate = b.started_at ? new Date(b.started_at) : new Date(endedDate.getTime() - durationMin * 60000);\n\nif (!Number.isInteger(rating) || rating < 1 || rating > 5) {\n  msg.statusCode = 400;\n  msg.payload = { error: 'rating phai la so nguyen tu 1 den 5' };\n  return msg;\n}\nif (Number.isNaN(endedDate.getTime()) || Number.isNaN(startedDate.getTime())) {\n  msg.statusCode = 400;\n  msg.payload = { error: 'started_at hoac ended_at khong hop le' };\n  return msg;\n}\n\nmsg.method = 'POST';\nmsg.path = 'study_sessions';\nmsg.prefer = 'return=representation';\nmsg.payload = {\n  rfid_uid: b.rfid_uid || 'DEMO_CARD',\n  started_at: startedDate.toISOString(),\n  ended_at: endedDate.toISOString(),\n  target_min: targetMin,\n  duration_min: durationMin,\n  rating,\n  avg_temp: b.avg_temp ?? latest.temp ?? null,\n  avg_hum: b.avg_hum ?? latest.hum ?? null\n};\nreturn msg;",
+    "outputs": 1,
+    "timeout": "",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 370,
+    "y": 580,
+    "wires": [
+      [
+        "call_supa_insert"
+      ]
+    ]
+  },
+  {
+    "id": "call_supa_insert",
+    "type": "link call",
+    "z": "tab_minh",
+    "name": "Supabase",
+    "links": [
+      "link_in_supa"
+    ],
+    "linkType": "static",
+    "timeout": "30",
+    "x": 580,
+    "y": 580,
+    "wires": [
+      [
+        "http_out_json"
+      ]
+    ]
+  },
+  {
+    "id": "http_out_json",
+    "type": "http response",
+    "z": "tab_minh",
+    "name": "JSON Response",
+    "statusCode": "",
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "Access-Control-Allow-Origin": "*"
     },
-    {
-        "id": "mqtt_in_dht",
-        "type": "mqtt in",
-        "z": "tab_minh",
-        "name": "study/dht",
-        "topic": "study/dht",
-        "qos": "0",
-        "datatype": "json",
-        "broker": "mqtt_broker_minh",
-        "nl": false,
-        "rap": true,
-        "rh": 0,
-        "inputs": 0,
-        "x": 120,
-        "y": 120,
-        "wires": [
-            [
-                "fn_validate_dht"
-            ]
-        ]
+    "x": 1040,
+    "y": 420,
+    "wires": []
+  },
+  {
+    "id": "link_in_supa",
+    "type": "link in",
+    "z": "tab_minh",
+    "name": "Supabase REST",
+    "links": [],
+    "x": 110,
+    "y": 680,
+    "wires": [
+      [
+        "fn_supa_prep"
+      ]
+    ]
+  },
+  {
+    "id": "fn_supa_prep",
+    "type": "function",
+    "z": "tab_minh",
+    "name": "Gan URL & Headers",
+    "func": "if (msg.statusCode >= 400) return [null, msg];\n\nconst url = env.get('SUPABASE_URL');\nconst key = env.get('SUPABASE_KEY');\nif (!url || !key) {\n  msg.statusCode = 500;\n  msg.payload = { error: 'Thieu SUPABASE_URL hoac SUPABASE_KEY' };\n  return [null, msg];\n}\n\nmsg.url = `${url}/rest/v1/${msg.path}`;\nmsg.headers = { apikey: key, Authorization: `Bearer ${key}` };\nif (msg.method === 'POST') msg.headers['Content-Type'] = 'application/json';\nif (msg.prefer) msg.headers.Prefer = msg.prefer;\nreturn [msg, null];",
+    "outputs": 2,
+    "timeout": "",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 310,
+    "y": 680,
+    "wires": [
+      [
+        "http_supa"
+      ],
+      [
+        "link_out_supa"
+      ]
+    ]
+  },
+  {
+    "id": "http_supa",
+    "type": "http request",
+    "z": "tab_minh",
+    "name": "HTTP Supabase",
+    "method": "use",
+    "ret": "txt",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 540,
+    "y": 660,
+    "wires": [
+      [
+        "fn_supa_parse"
+      ]
+    ]
+  },
+  {
+    "id": "fn_supa_parse",
+    "type": "function",
+    "z": "tab_minh",
+    "name": "Parse & Check Error",
+    "func": "delete msg.headers;\nif (typeof msg.payload === 'string' && msg.payload) {\n  try { msg.payload = JSON.parse(msg.payload); } catch {}\n}\nif (typeof msg.statusCode !== 'number' || msg.statusCode >= 400) {\n  msg.statusCode = typeof msg.statusCode === 'number' ? msg.statusCode : 502;\n  msg.payload = { error: 'Loi truy van Supabase', detail: msg.payload };\n}\nreturn msg;",
+    "outputs": 1,
+    "timeout": "",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 750,
+    "y": 660,
+    "wires": [
+      [
+        "link_out_supa"
+      ]
+    ]
+  },
+  {
+    "id": "link_out_supa",
+    "type": "link out",
+    "z": "tab_minh",
+    "name": "Return",
+    "mode": "return",
+    "links": [],
+    "x": 930,
+    "y": 680,
+    "wires": []
+  },
+  {
+    "id": "http_in_cors",
+    "type": "http in",
+    "z": "tab_minh",
+    "name": "OPTIONS /api/*",
+    "url": "/api/*",
+    "method": "options",
+    "upload": false,
+    "skipBodyParsing": false,
+    "swaggerDoc": "",
+    "x": 140,
+    "y": 760,
+    "wires": [
+      [
+        "http_out_cors"
+      ]
+    ]
+  },
+  {
+    "id": "http_out_cors",
+    "type": "http response",
+    "z": "tab_minh",
+    "name": "204 CORS",
+    "statusCode": "204",
+    "headers": {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization"
     },
-    {
-        "id": "fn_validate_dht",
-        "type": "function",
-        "z": "tab_minh",
-        "name": "Cache + tach luong WS & DB",
-        "func": "const { temp, hum } = msg.payload || {};\nif (typeof temp !== 'number' || typeof hum !== 'number') return [null, null];\n\nconst reading = { temp, hum, ts: new Date().toISOString() };\nflow.set('latestDht', reading);\n\nconst wsMsg = { payload: JSON.stringify({ type: 'dht', data: reading }) };\nconst dbMsg = { payload: { temp, hum } };\nreturn [wsMsg, dbMsg];",
-        "outputs": 2,
-        "timeout": "",
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 340,
-        "y": 120,
-        "wires": [
-            [
-                "ws_out_telemetry"
-            ],
-            [
-                "rate_limit_60s"
-            ]
-        ]
+    "x": 370,
+    "y": 760,
+    "wires": []
+  },
+  {
+    "id": "mqtt_broker_minh",
+    "type": "mqtt-broker",
+    "name": "MQTT Broker",
+    "broker": "localhost",
+    "port": "1883",
+    "clientid": "nodered-study-station",
+    "autoConnect": true,
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "birthQos": "0",
+    "birthPayload": "",
+    "birthMsg": {},
+    "closeTopic": "",
+    "closePayload": "",
+    "closeMsg": {},
+    "willTopic": "",
+    "willQos": "0",
+    "willPayload": "",
+    "willMsg": {},
+    "userProps": "",
+    "sessionExpiry": ""
+  },
+  {
+    "id": "ws_listener_telemetry",
+    "type": "websocket-listener",
+    "path": "/ws/telemetry",
+    "wholemsg": "false"
+  },
+  {
+    "id": "ui_base_minh",
+    "type": "ui-base",
+    "name": "Pomodoro Box Dashboard",
+    "showPathInSidebar": false,
+    "showPageTitle": true,
+    "navigationStyle": "default",
+    "titleBarStyle": "default"
+  },
+  {
+    "id": "ui_theme_minh",
+    "type": "ui-theme",
+    "name": "Default Theme",
+    "colors": {
+      "surface": "#ffffff",
+      "primary": "#0094ce",
+      "bgPage": "#eeeeee",
+      "groupBg": "#ffffff",
+      "groupOutline": "#cccccc"
     },
-    {
-        "id": "ws_out_telemetry",
-        "type": "websocket out",
-        "z": "tab_minh",
-        "name": "WS /ws/telemetry",
-        "server": "ws_listener_telemetry",
-        "client": "",
-        "x": 630,
-        "y": 80,
-        "wires": []
-    },
-    {
-        "id": "rate_limit_60s",
-        "type": "delay",
-        "z": "tab_minh",
-        "name": "1 msg / 60s",
-        "pauseType": "rate",
-        "timeout": "5",
-        "timeoutUnits": "seconds",
-        "rate": "1",
-        "nbRateUnits": "60",
-        "rateUnits": "second",
-        "randomFirst": "1",
-        "randomLast": "5",
-        "randomUnits": "seconds",
-        "drop": true,
-        "allowrate": false,
-        "outputs": 1,
-        "x": 610,
-        "y": 160,
-        "wires": [
-            [
-                "fn_prep_insert_sensor"
-            ]
-        ]
-    },
-    {
-        "id": "fn_prep_insert_sensor",
-        "type": "function",
-        "z": "tab_minh",
-        "name": "Prep POST sensor_data",
-        "func": "const url = env.get('SUPABASE_URL');\nconst key = env.get('SUPABASE_KEY');\nif (!url || !key) return null;\n\nmsg.url = `${url}/rest/v1/sensor_data`;\nmsg.headers = {\n  apikey: key,\n  Authorization: `Bearer ${key}`,\n  'Content-Type': 'application/json',\n  Prefer: 'return=minimal'\n};\nreturn msg;",
-        "outputs": 1,
-        "timeout": "",
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 830,
-        "y": 160,
-        "wires": [
-            [
-                "http_post_sensor"
-            ]
-        ]
-    },
-    {
-        "id": "http_post_sensor",
-        "type": "http request",
-        "z": "tab_minh",
-        "name": "POST sensor_data",
-        "method": "POST",
-        "ret": "txt",
-        "paytoqs": "ignore",
-        "url": "",
-        "tls": "",
-        "persist": false,
-        "proxy": "",
-        "insecureHTTPParser": false,
-        "authType": "",
-        "senderr": false,
-        "headers": [],
-        "x": 1060,
-        "y": 160,
-        "wires": [
-            []
-        ]
-    },
-    {
-        "id": "http_in_dht_latest",
-        "type": "http in",
-        "z": "tab_minh",
-        "name": "GET /api/dht/latest",
-        "url": "/api/dht/latest",
-        "method": "get",
-        "upload": false,
-        "skipBodyParsing": false,
-        "swaggerDoc": "",
-        "x": 150,
-        "y": 260,
-        "wires": [
-            [
-                "fn_get_latest_dht"
-            ]
-        ]
-    },
-    {
-        "id": "fn_get_latest_dht",
-        "type": "function",
-        "z": "tab_minh",
-        "name": "Doc cache latestDht",
-        "func": "const latest = flow.get('latestDht');\nif (!latest) {\n  msg.statusCode = 404;\n  msg.payload = { error: 'Chua co du lieu DHT22' };\n  return msg;\n}\nmsg.statusCode = 200;\nmsg.payload = latest;\nreturn msg;",
-        "outputs": 1,
-        "timeout": "",
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 400,
-        "y": 260,
-        "wires": [
-            [
-                "http_out_dht_latest"
-            ]
-        ]
-    },
-    {
-        "id": "http_out_dht_latest",
-        "type": "http response",
-        "z": "tab_minh",
-        "name": "200/404 latest",
-        "statusCode": "",
-        "headers": {
-            "Content-Type": "application/json; charset=utf-8",
-            "Access-Control-Allow-Origin": "*"
-        },
-        "x": 640,
-        "y": 260,
-        "wires": []
-    },
-    {
-        "id": "http_in_history",
-        "type": "http in",
-        "z": "tab_minh",
-        "name": "GET /api/history",
-        "url": "/api/history",
-        "method": "get",
-        "upload": false,
-        "skipBodyParsing": false,
-        "swaggerDoc": "",
-        "x": 140,
-        "y": 360,
-        "wires": [
-            [
-                "fn_prep_get_24h"
-            ]
-        ]
-    },
-    {
-        "id": "fn_prep_get_24h",
-        "type": "function",
-        "z": "tab_minh",
-        "name": "Prep GET history",
-        "func": "const url = env.get('SUPABASE_URL');\nconst key = env.get('SUPABASE_KEY');\nif (!url || !key) return null;\n\nconst hours = Number(msg.req.query.hours) || 24;\nconst since = new Date(Date.now() - hours * 3600 * 1000).toISOString();\nmsg.url = `${url}/rest/v1/sensor_data?select=temp,hum,created_at&created_at=gte.${encodeURIComponent(since)}&order=created_at.asc`;\nmsg.headers = { apikey: key, Authorization: `Bearer ${key}` };\nreturn msg;",
-        "outputs": 1,
-        "timeout": "",
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 360,
-        "y": 360,
-        "wires": [
-            [
-                "http_get_24h"
-            ]
-        ]
-    },
-    {
-        "id": "http_get_24h",
-        "type": "http request",
-        "z": "tab_minh",
-        "name": "GET sensor_data",
-        "method": "GET",
-        "ret": "obj",
-        "paytoqs": "ignore",
-        "url": "",
-        "tls": "",
-        "persist": false,
-        "proxy": "",
-        "insecureHTTPParser": false,
-        "authType": "",
-        "senderr": false,
-        "headers": [],
-        "x": 580,
-        "y": 360,
-        "wires": [
-            [
-                "fn_format_chart_24h"
-            ]
-        ]
-    },
-    {
-        "id": "fn_format_chart_24h",
-        "type": "function",
-        "z": "tab_minh",
-        "name": "formatChart24h",
-        "func": "const rows = Array.isArray(msg.payload) ? msg.payload : [];\nif (rows.length === 0) {\n  msg.payload = {\n    summary: { avgTemp: 0, minTemp: 0, maxTemp: 0, avgHum: 0, count: 0 },\n    points: []\n  };\n  return msg;\n}\n\nconst round1 = (v) => Math.round(v * 10) / 10;\nlet sumTemp = 0;\nlet sumHum = 0;\nlet minTemp = rows[0].temp;\nlet maxTemp = rows[0].temp;\nconst points = [];\n\nfor (const r of rows) {\n  sumTemp += r.temp;\n  sumHum += r.hum;\n  if (r.temp < minTemp) minTemp = r.temp;\n  if (r.temp > maxTemp) maxTemp = r.temp;\n  points.push({ ts: r.created_at, temp: r.temp, hum: r.hum });\n}\n\nmsg.payload = {\n  summary: {\n    avgTemp: round1(sumTemp / rows.length),\n    minTemp: round1(minTemp),\n    maxTemp: round1(maxTemp),\n    avgHum: round1(sumHum / rows.length),\n    count: rows.length\n  },\n  points\n};\nreturn msg;",
-        "outputs": 1,
-        "timeout": "",
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 800,
-        "y": 360,
-        "wires": [
-            [
-                "http_out_history"
-            ]
-        ]
-    },
-    {
-        "id": "http_out_history",
-        "type": "http response",
-        "z": "tab_minh",
-        "name": "200 history",
-        "statusCode": "200",
-        "headers": {
-            "Content-Type": "application/json; charset=utf-8",
-            "Access-Control-Allow-Origin": "*"
-        },
-        "x": 1030,
-        "y": 360,
-        "wires": []
-    },
-    {
-        "id": "http_in_insights",
-        "type": "http in",
-        "z": "tab_minh",
-        "name": "GET /api/insights",
-        "url": "/api/insights",
-        "method": "get",
-        "upload": false,
-        "skipBodyParsing": false,
-        "swaggerDoc": "",
-        "x": 140,
-        "y": 460,
-        "wires": [
-            [
-                "fn_prep_get_sessions"
-            ]
-        ]
-    },
-    {
-        "id": "fn_prep_get_sessions",
-        "type": "function",
-        "z": "tab_minh",
-        "name": "Prep GET sessions",
-        "func": "const url = env.get('SUPABASE_URL');\nconst key = env.get('SUPABASE_KEY');\nif (!url || !key) return null;\n\nmsg._tzOffset = Number(msg.req.query.tz) || 7;\nmsg.url = `${url}/rest/v1/study_sessions?select=duration_min,target_min,rating,avg_temp,avg_hum,started_at&order=started_at.desc&limit=200`;\nmsg.headers = { apikey: key, Authorization: `Bearer ${key}` };\nreturn msg;",
-        "outputs": 1,
-        "timeout": "",
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 360,
-        "y": 460,
-        "wires": [
-            [
-                "http_get_sessions"
-            ]
-        ]
-    },
-    {
-        "id": "http_get_sessions",
-        "type": "http request",
-        "z": "tab_minh",
-        "name": "GET study_sessions",
-        "method": "GET",
-        "ret": "obj",
-        "paytoqs": "ignore",
-        "url": "",
-        "tls": "",
-        "persist": false,
-        "proxy": "",
-        "insecureHTTPParser": false,
-        "authType": "",
-        "senderr": false,
-        "headers": [],
-        "x": 580,
-        "y": 460,
-        "wires": [
-            [
-                "fn_analyze_optimal"
-            ]
-        ]
-    },
-    {
-        "id": "fn_analyze_optimal",
-        "type": "function",
-        "z": "tab_minh",
-        "name": "analyzeOptimal (YC11)",
-        "func": "const sessions = Array.isArray(msg.payload) ? msg.payload : [];\nconst tz = msg._tzOffset || 7;\n\n// 1. Loc cac phien da hoan thanh va co du du lieu\nconst valid = sessions.filter(\n  (s) => s.duration_min && s.rating && s.avg_temp != null && s.avg_hum != null && s.started_at\n);\n\n// 2. Neu it hon 5 phien -> tra khuyen nghi mac dinh\nif (valid.length < 5) {\n  msg.payload = {\n    coldStart: true,\n    sampleCount: valid.length,\n    optimal: null,\n    recommendation:\n      'Chưa đủ dữ liệu phiên học (cần tối thiểu 5 phiên). Khuyến nghị mặc định: 24–27°C, độ ẩm 50–65%.'\n  };\n  return msg;\n}\n\n// 3. Gom nhom theo nhiet do (2°C), do am (10%) va khung gio (2h)\nfunction addScore(groups, key, min, max, label, q) {\n  if (!groups[key]) groups[key] = { min, max, label, sum: 0, count: 0 };\n  groups[key].sum += q;\n  groups[key].count += 1;\n}\n\nfunction pickBest(groups) {\n  let best = null;\n  let bestAvg = -1;\n  for (const g of Object.values(groups)) {\n    const avg = g.sum / g.count;\n    if (avg > bestAvg) {\n      bestAvg = avg;\n      best = { ...g, avg };\n    }\n  }\n  return best;\n}\n\nconst tempGroups = {};\nconst humGroups = {};\nconst hourGroups = {};\n\nfor (const s of valid) {\n  const target = s.target_min || 25;\n  const completion = Math.min(1, s.duration_min / target);\n  const ratingNorm = s.rating / 5;\n  const q = 0.5 * completion + 0.5 * ratingNorm;\n\n  const tLow = Math.floor(s.avg_temp / 2) * 2;\n  const hLow = Math.floor(s.avg_hum / 10) * 10;\n  const localHour = (new Date(s.started_at).getUTCHours() + tz + 24) % 24;\n  const hrLow = Math.floor(localHour / 2) * 2;\n  const hrLabel = `${String(hrLow).padStart(2, '0')}:00-${String(hrLow + 2).padStart(2, '0')}:00`;\n\n  addScore(tempGroups, tLow, tLow, tLow + 2, `${tLow}–${tLow + 2}°C`, q);\n  addScore(humGroups, hLow, hLow, hLow + 10, `${hLow}–${hLow + 10}%`, q);\n  addScore(hourGroups, hrLow, hrLow, hrLow + 2, hrLabel, q);\n}\n\n// 4. Chon nhom co diem chat luong trung binh cao nhat\nconst bestTemp = pickBest(tempGroups);\nconst bestHum = pickBest(humGroups);\nconst bestHr = pickBest(hourGroups);\nconst avgQuality = Math.round(((bestTemp.avg + bestHum.avg + bestHr.avg) / 3) * 100) / 100;\n\nmsg.payload = {\n  coldStart: false,\n  sampleCount: valid.length,\n  optimal: {\n    tempRange: [bestTemp.min, bestTemp.max],\n    humRange: [bestHum.min, bestHum.max],\n    bestHour: bestHr.label,\n    avgQuality\n  },\n  recommendation: `Điều kiện tối ưu của bạn: ${bestTemp.label}, độ ẩm ${bestHum.label}, khung giờ vàng ${bestHr.label}.`\n};\nreturn msg;",
-        "outputs": 1,
-        "timeout": "",
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 810,
-        "y": 460,
-        "wires": [
-            [
-                "http_out_insights"
-            ]
-        ]
-    },
-    {
-        "id": "http_out_insights",
-        "type": "http response",
-        "z": "tab_minh",
-        "name": "200 insights",
-        "statusCode": "200",
-        "headers": {
-            "Content-Type": "application/json; charset=utf-8",
-            "Access-Control-Allow-Origin": "*"
-        },
-        "x": 1040,
-        "y": 460,
-        "wires": []
-    },
-    {
-        "id": "http_in_sessions_post",
-        "type": "http in",
-        "z": "tab_minh",
-        "name": "POST /api/sessions",
-        "url": "/api/sessions",
-        "method": "post",
-        "upload": false,
-        "skipBodyParsing": false,
-        "swaggerDoc": "",
-        "x": 150,
-        "y": 560,
-        "wires": [
-            [
-                "fn_prep_insert_session"
-            ]
-        ]
-    },
-    {
-        "id": "fn_prep_insert_session",
-        "type": "function",
-        "z": "tab_minh",
-        "name": "Prep POST study_sessions",
-        "func": "const url = env.get('SUPABASE_URL');\nconst key = env.get('SUPABASE_KEY');\nif (!url || !key) return null;\n\nconst b = msg.payload || {};\nconst latest = flow.get('latestDht') || {};\nconst durationMin = Number(b.duration_min) || 25;\nconst endedAt = b.ended_at || new Date().toISOString();\nconst startedAt = b.started_at || new Date(new Date(endedAt).getTime() - durationMin * 60000).toISOString();\n\nmsg.url = `${url}/rest/v1/study_sessions`;\nmsg.headers = {\n  apikey: key,\n  Authorization: `Bearer ${key}`,\n  'Content-Type': 'application/json',\n  Prefer: 'return=representation'\n};\nmsg.payload = {\n  rfid_uid: b.rfid_uid || 'DEMO_CARD',\n  started_at: startedAt,\n  ended_at: endedAt,\n  target_min: Number(b.target_min) || 25,\n  duration_min: durationMin,\n  rating: Number(b.rating) || 5,\n  avg_temp: b.avg_temp ?? latest.temp ?? null,\n  avg_hum: b.avg_hum ?? latest.hum ?? null\n};\nreturn msg;",
-        "outputs": 1,
-        "timeout": "",
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 400,
-        "y": 560,
-        "wires": [
-            [
-                "http_post_session"
-            ]
-        ]
-    },
-    {
-        "id": "http_post_session",
-        "type": "http request",
-        "z": "tab_minh",
-        "name": "POST study_sessions",
-        "method": "POST",
-        "ret": "obj",
-        "paytoqs": "ignore",
-        "url": "",
-        "tls": "",
-        "persist": false,
-        "proxy": "",
-        "insecureHTTPParser": false,
-        "authType": "",
-        "senderr": false,
-        "headers": [],
-        "x": 660,
-        "y": 560,
-        "wires": [
-            [
-                "http_out_session"
-            ]
-        ]
-    },
-    {
-        "id": "http_out_session",
-        "type": "http response",
-        "z": "tab_minh",
-        "name": "201 session",
-        "statusCode": "201",
-        "headers": {
-            "Content-Type": "application/json; charset=utf-8",
-            "Access-Control-Allow-Origin": "*"
-        },
-        "x": 900,
-        "y": 560,
-        "wires": []
-    },
-    {
-        "id": "http_in_cors",
-        "type": "http in",
-        "z": "tab_minh",
-        "name": "OPTIONS /api/*",
-        "url": "/api/*",
-        "method": "options",
-        "upload": false,
-        "skipBodyParsing": false,
-        "swaggerDoc": "",
-        "x": 140,
-        "y": 660,
-        "wires": [
-            [
-                "http_out_cors"
-            ]
-        ]
-    },
-    {
-        "id": "http_out_cors",
-        "type": "http response",
-        "z": "tab_minh",
-        "name": "204 CORS",
-        "statusCode": "204",
-        "headers": {
-            "Access-Control-Allow-Origin": "*",
-            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-            "Access-Control-Allow-Headers": "Content-Type"
-        },
-        "x": 370,
-        "y": 660,
-        "wires": []
-    },
-    {
-        "id": "mqtt_broker_minh",
-        "type": "mqtt-broker",
-        "name": "MQTT Broker",
-        "broker": "localhost",
-        "port": "1883",
-        "clientid": "nodered-study-station",
-        "autoConnect": true,
-        "usetls": false,
-        "protocolVersion": "4",
-        "keepalive": "60",
-        "cleansession": true,
-        "autoUnsubscribe": true,
-        "birthTopic": "",
-        "birthQos": "0",
-        "birthPayload": "",
-        "birthMsg": {},
-        "closeTopic": "",
-        "closePayload": "",
-        "closeMsg": {},
-        "willTopic": "",
-        "willQos": "0",
-        "willPayload": "",
-        "willMsg": {},
-        "userProps": "",
-        "sessionExpiry": ""
-    },
-    {
-        "id": "ws_listener_telemetry",
-        "type": "websocket-listener",
-        "path": "/ws/telemetry",
-        "wholemsg": "false"
+    "sizes": {
+      "density": "default",
+      "pagePadding": "12px",
+      "groupGap": "12px",
+      "groupBorderRadius": "4px",
+      "widgetGap": "12px"
     }
+  },
+  {
+    "id": "ui_page_minh",
+    "type": "ui-page",
+    "name": "Môi trường & Phân tích",
+    "ui": "ui_base_minh",
+    "path": "/minh",
+    "icon": "home",
+    "layout": "grid",
+    "theme": "ui_theme_minh",
+    "breakpoints": [
+      {
+        "name": "Default",
+        "px": "0",
+        "cols": "3"
+      },
+      {
+        "name": "Tablet",
+        "px": "576",
+        "cols": "6"
+      },
+      {
+        "name": "Small Desktop",
+        "px": "768",
+        "cols": "9"
+      },
+      {
+        "name": "Desktop",
+        "px": "1024",
+        "cols": "12"
+      }
+    ],
+    "order": 1,
+    "className": "",
+    "visible": true,
+    "disabled": false
+  },
+  {
+    "id": "ui_grp_realtime",
+    "type": "ui-group",
+    "name": "Nhiệt ẩm · DHT22 (Realtime)",
+    "page": "ui_page_minh",
+    "width": "6",
+    "height": "1",
+    "order": 1,
+    "showTitle": true,
+    "className": "",
+    "visible": true,
+    "disabled": false
+  },
+  {
+    "id": "ui_grp_history",
+    "type": "ui-group",
+    "name": "Lịch sử 24h & Phân tích tối ưu (YC5 + YC11)",
+    "page": "ui_page_minh",
+    "width": "6",
+    "height": "1",
+    "order": 2,
+    "showTitle": true,
+    "className": "",
+    "visible": true,
+    "disabled": false
+  },
+  {
+    "id": "fn_ui_dht_live",
+    "type": "function",
+    "z": "tab_minh",
+    "name": "UI: Format DHT Realtime",
+    "func": "const d = msg.payload && msg.payload.data ? msg.payload.data : msg.payload;\nif (!d || typeof d.temp !== \"number\" || typeof d.hum !== \"number\") return null;\nconst tState = d.temp < 20 ? \"Hơi lạnh\" : d.temp <= 27 ? \"Dễ chịu\" : d.temp <= 31 ? \"Hơi ấm\" : \"Nóng\";\nconst hState = d.hum < 40 ? \"Khô\" : d.hum <= 70 ? \"Bình thường\" : \"Ẩm\";\nreturn [\n  { payload: d.temp, topic: \"Nhiệt độ (°C)\" },\n  { payload: d.hum, topic: \"Độ ẩm (%)\" },\n  { payload: tState + \" · \" + hState }\n];",
+    "outputs": 3,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 560,
+    "y": 120,
+    "wires": [
+      [
+        "ui_gauge_temp",
+        "ui_chart_realtime"
+      ],
+      [
+        "ui_gauge_hum",
+        "ui_chart_realtime"
+      ],
+      [
+        "ui_text_dht_state"
+      ]
+    ]
+  },
+  {
+    "id": "ui_gauge_temp",
+    "type": "ui-gauge",
+    "z": "tab_minh",
+    "name": "Nhiệt độ (°C)",
+    "group": "ui_grp_realtime",
+    "order": 1,
+    "width": "3",
+    "height": "3",
+    "gtype": "gauge-half",
+    "gstyle": "needle",
+    "title": "Nhiệt độ",
+    "units": "°C",
+    "icon": "",
+    "prefix": "",
+    "suffix": "°C",
+    "segments": [
+      {
+        "from": "0",
+        "color": "#3b82f6"
+      },
+      {
+        "from": "20",
+        "color": "#22c55e"
+      },
+      {
+        "from": "27",
+        "color": "#f59e0b"
+      },
+      {
+        "from": "31",
+        "color": "#ef4444"
+      }
+    ],
+    "min": 0,
+    "max": 50,
+    "sizeThickness": 16,
+    "sizeGap": 4,
+    "sizeKeyThickness": 8,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "x": 820,
+    "y": 80,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "ui_gauge_hum",
+    "type": "ui-gauge",
+    "z": "tab_minh",
+    "name": "Độ ẩm (%)",
+    "group": "ui_grp_realtime",
+    "order": 2,
+    "width": "3",
+    "height": "3",
+    "gtype": "gauge-half",
+    "gstyle": "needle",
+    "title": "Độ ẩm",
+    "units": "%",
+    "icon": "",
+    "prefix": "",
+    "suffix": "%",
+    "segments": [
+      {
+        "from": "0",
+        "color": "#f59e0b"
+      },
+      {
+        "from": "40",
+        "color": "#22c55e"
+      },
+      {
+        "from": "70",
+        "color": "#3b82f6"
+      }
+    ],
+    "min": 0,
+    "max": 100,
+    "sizeThickness": 16,
+    "sizeGap": 4,
+    "sizeKeyThickness": 8,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "x": 820,
+    "y": 120,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "ui_text_dht_state",
+    "type": "ui-text",
+    "z": "tab_minh",
+    "group": "ui_grp_realtime",
+    "order": 3,
+    "width": "6",
+    "height": "1",
+    "name": "Trạng thái môi trường",
+    "label": "Đánh giá:",
+    "format": "{{msg.payload}}",
+    "layout": "row-spread",
+    "style": false,
+    "font": "",
+    "fontSize": 16,
+    "color": "#71717a",
+    "className": "",
+    "x": 830,
+    "y": 160,
+    "wires": []
+  },
+  {
+    "id": "ui_chart_realtime",
+    "type": "ui-chart",
+    "z": "tab_minh",
+    "group": "ui_grp_realtime",
+    "name": "Biểu đồ Realtime",
+    "label": "Xu hướng 30 mẫu gần nhất",
+    "order": 4,
+    "chartType": "line",
+    "category": "topic",
+    "categoryType": "msg",
+    "xAxisLabel": "",
+    "xAxisProperty": "",
+    "xAxisPropertyType": "timestamp",
+    "xAxisType": "time",
+    "xAxisFormat": "",
+    "xAxisFormatType": "auto",
+    "xmin": "",
+    "xmax": "",
+    "yAxisLabel": "",
+    "yAxisProperty": "payload",
+    "yAxisPropertyType": "msg",
+    "ymin": "",
+    "ymax": "",
+    "bins": 10,
+    "action": "append",
+    "stackSeries": false,
+    "pointShape": "circle",
+    "pointRadius": 3,
+    "showLegend": true,
+    "removeOlder": "1",
+    "removeOlderUnit": "3600",
+    "removeOlderPoints": "30",
+    "colors": [
+      "#ef4444",
+      "#3b82f6"
+    ],
+    "textColor": [
+      "#666666"
+    ],
+    "textColorDefault": true,
+    "gridColor": [
+      "#e5e5e5"
+    ],
+    "gridColorDefault": true,
+    "width": "6",
+    "height": "4",
+    "className": "",
+    "x": 820,
+    "y": 200,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "ui_btn_refresh_all",
+    "type": "ui-button",
+    "z": "tab_minh",
+    "group": "ui_grp_history",
+    "name": "Làm mới 24h & Phân tích",
+    "label": "Làm mới 24h & Phân tích YC11",
+    "order": 1,
+    "width": "6",
+    "height": "1",
+    "emulateClick": false,
+    "tooltip": "",
+    "color": "",
+    "bgcolor": "",
+    "className": "",
+    "icon": "refresh",
+    "iconPosition": "left",
+    "payload": "",
+    "payloadType": "str",
+    "topic": "topic",
+    "topicType": "msg",
+    "buttonColor": "",
+    "textColor": "",
+    "iconColor": "",
+    "enableClick": true,
+    "x": 170,
+    "y": 340,
+    "wires": [
+      [
+        "fn_prep_get_24h",
+        "fn_prep_get_sessions"
+      ]
+    ]
+  },
+  {
+    "id": "fn_ui_chart_24h",
+    "type": "function",
+    "z": "tab_minh",
+    "name": "UI: Format Chart 24h",
+    "func": "const { summary, points } = msg.payload || {};\nif (!summary || !Array.isArray(points)) return null;\nconst chartPoints = [];\nfor (const p of points) {\n  chartPoints.push({ series: \"Nhiệt độ (°C)\", x: p.ts, y: p.temp });\n  chartPoints.push({ series: \"Độ ẩm (%)\", x: p.ts, y: p.hum });\n}\nconst sumText = `TB: ${summary.avgTemp ?? \"-\"}°C (${summary.minTemp ?? \"-\"}–${summary.maxTemp ?? \"-\"}°C) | Ẩm TB: ${summary.avgHum ?? \"-\"}% | ${summary.count} mẫu`;\nreturn [{ payload: chartPoints }, { payload: sumText }];",
+    "outputs": 2,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 780,
+    "y": 300,
+    "wires": [
+      [
+        "ui_chart_24h"
+      ],
+      [
+        "ui_text_summary_24h"
+      ]
+    ]
+  },
+  {
+    "id": "ui_text_summary_24h",
+    "type": "ui-text",
+    "z": "tab_minh",
+    "group": "ui_grp_history",
+    "order": 2,
+    "width": "6",
+    "height": "1",
+    "name": "Thống kê 24h",
+    "label": "24h qua:",
+    "format": "{{msg.payload}}",
+    "layout": "row-spread",
+    "style": false,
+    "font": "",
+    "fontSize": 16,
+    "color": "#71717a",
+    "className": "",
+    "x": 1010,
+    "y": 320,
+    "wires": []
+  },
+  {
+    "id": "ui_chart_24h",
+    "type": "ui-chart",
+    "z": "tab_minh",
+    "group": "ui_grp_history",
+    "name": "Biểu đồ 24 giờ",
+    "label": "Nhiệt độ & Độ ẩm 24h (YC5)",
+    "order": 3,
+    "chartType": "line",
+    "category": "series",
+    "categoryType": "property",
+    "xAxisLabel": "",
+    "xAxisProperty": "x",
+    "xAxisPropertyType": "property",
+    "xAxisType": "time",
+    "xAxisFormat": "",
+    "xAxisFormatType": "auto",
+    "xmin": "",
+    "xmax": "",
+    "yAxisLabel": "",
+    "yAxisProperty": "y",
+    "yAxisPropertyType": "property",
+    "ymin": "",
+    "ymax": "",
+    "bins": 10,
+    "action": "replace",
+    "stackSeries": false,
+    "pointShape": "circle",
+    "pointRadius": 2,
+    "showLegend": true,
+    "removeOlder": 1,
+    "removeOlderUnit": "86400",
+    "removeOlderPoints": "",
+    "colors": [
+      "#f97316",
+      "#0ea5e9"
+    ],
+    "textColor": [
+      "#666666"
+    ],
+    "textColorDefault": true,
+    "gridColor": [
+      "#e5e5e5"
+    ],
+    "gridColorDefault": true,
+    "width": "6",
+    "height": "4",
+    "className": "",
+    "x": 1010,
+    "y": 280,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "fn_ui_insights",
+    "type": "function",
+    "z": "tab_minh",
+    "name": "UI: Format Insights YC11",
+    "func": "const r = msg.payload;\nif (!r || !r.optimal) return null;\nconst o = r.optimal;\nconst text = r.coldStart\n  ? `[${r.sampleCount} phiên] ${r.recommendation}`\n  : `[${r.sampleCount} phiên] Giờ vàng: ${o.bestHour} | ${o.tempRange} | ${o.humRange} | Chất lượng: ${o.avgQuality}% — ${r.recommendation}`;\nreturn { payload: text };",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 780,
+    "y": 400,
+    "wires": [
+      [
+        "ui_text_insights"
+      ]
+    ]
+  },
+  {
+    "id": "ui_text_insights",
+    "type": "ui-text",
+    "z": "tab_minh",
+    "group": "ui_grp_history",
+    "order": 4,
+    "width": "6",
+    "height": "2",
+    "name": "Điều kiện học tối ưu",
+    "label": "Tối ưu (YC11):",
+    "format": "{{msg.payload}}",
+    "layout": "col-center",
+    "style": false,
+    "font": "",
+    "fontSize": 16,
+    "color": "#71717a",
+    "className": "",
+    "x": 1010,
+    "y": 400,
+    "wires": []
+  }
 ]
