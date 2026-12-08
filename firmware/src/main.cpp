@@ -4,10 +4,7 @@
 
 #include "net/net.h"
 #include "flows/dht_flow.h"
-#include "flows/light_flow.h"
 #include "flows/timer_flow.h"
-#include "flows/rfid_flow.h"
-#include "flows/focus_flow.h"
 #include "flows/lcd_flow.h"
 
 void setup() {
@@ -16,10 +13,7 @@ void setup() {
   netSetup();
 
   dhtSetup();
-  lightSetup();
   timerSetup();
-  rfidSetup();
-  focusSetup();
   lcdSetup();
 }
 
@@ -27,9 +21,6 @@ void loop() {
   netLoop();
 
   dhtLoop();
-  lightLoop();
   timerLoop();
-  rfidLoop();
-  focusLoop();
   lcdLoop();
 }

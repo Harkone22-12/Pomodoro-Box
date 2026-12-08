@@ -1,4 +1,4 @@
-# Local development broker. MongoDB is on Atlas (cloud), so it is not here.
+# Local development MQTT broker. Database is Supabase Cloud PostgreSQL, so it is not here.
 services:
   mosquitto:
     image: eclipse-mosquitto:2
