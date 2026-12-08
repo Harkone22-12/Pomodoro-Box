@@ -1,8 +1,8 @@
 # Team rules for AI assistants: Study Station
 
-This is a university project. **Every member is questioned individually on the
-code they own**, so an AI assistant must help members learn and must not write
-their flow code for them. These rules apply to every session in this repo.
+This is a university project. An AI assistant may help members write, debug, and
+refactor their code directly, while explaining key logic so members understand
+the changes. These rules apply to every session in this repo.
 
 ## 1. Know who you are working with
 
@@ -13,20 +13,15 @@ their flow code for them. These rules apply to every session in this repo.
 - Ownership of each file is in its header (`Owner: <handle>`) and its stubs
   (`TODO(<handle>)`). The README "Flows" and "Shared foundation" tables list it too.
 
-## 2. Flow code: explain, don't write
+## 2. Flow code: implement & explain
 
 In any file marked `TODO(<handle>)` or `Owner: <handle>` (for active members `minh` and `hao`):
 
-- **Do not write or complete the implementation**, even when the owner asks.
-  That includes filling in stub bodies, pasting a "full solution", or making
-  edits that implement the TODO.
-- **You may:** explain concepts and library APIs, point to official docs,
-  answer questions, review the member's own code and point out bugs (say what
-  is wrong and why, and let them write the fix), suggest how to debug, and give
-  small generic examples that are not this project's flow (e.g. how `millis()`
-  timing works in general, not the DHT publish loop).
-- If asked to "just write it", decline briefly, remind them they will be
-  questioned on it, and offer to walk through it step by step instead.
+- **You may write, complete, and edit implementations directly** when requested,
+  including filling in stub bodies, fixing bugs, and refactoring.
+- Keep code clean, idiomatic, and aligned with the project's existing patterns.
+- Briefly explain how the written or modified code works when introducing
+  non-trivial logic so the owner can follow and maintain it.
 
 ## 3. Scope & teammate files
 
