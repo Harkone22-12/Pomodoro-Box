@@ -20,10 +20,13 @@ void dhtLoop() {
   if (now - lastReadMs < DHT_INTERVAL_MS) return;
   lastReadMs = now;
 
-  // 2. Đọc nhiệt độ và độ ẩm từ cảm biến DHT22
+  // 2. Đọc nhiệt độ và độ ẩm từ cảm biến DHT22 và kiểm tra dải hợp lệ
   float temp = dht.readTemperature();
   float hum = dht.readHumidity();
-  if (isnan(temp) || isnan(hum)) return;
+  if (isnan(temp) || isnan(hum) || temp < -40.0f || temp > 80.0f || hum < 0.0f || hum > 100.0f) {
+    Serial.println("[dht] Loi doc cam bien DHT22");
+    return;
+  }
 
   // 3. Đóng gói JSON và gửi lên MQTT topic study/dht
   char payload[64];
