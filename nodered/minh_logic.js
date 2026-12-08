@@ -175,7 +175,7 @@ function buildSessionRow(body = {}, latestDht = {}, now = new Date()) {
   if (Number.isNaN(startedDate.getTime())) return null;
 
   return {
-    rfid_uid: body.rfid_uid || "DASHBOARD",
+    user_id: body.user_id ?? null,
     started_at: startedDate.toISOString(),
     ended_at: endedAt,
     target_min: targetMin,
@@ -186,9 +186,29 @@ function buildSessionRow(body = {}, latestDht = {}, now = new Date()) {
   };
 }
 
+/** Kiểm tra lệnh hẹn giờ Pomodoro (1..120 phút nguyên) gửi xuống MQTT study/timer. */
+function validateTimerMinutes(payload) {
+  const min = Number(payload && payload.minutes);
+  if (!Number.isInteger(min) || min < 1 || min > 120) return null;
+  return { minutes: min };
+}
+
+/** Kiểm tra chuỗi lời nhắc LCD1602 (1..16 ký tự và < 49 byte UTF-8) gửi xuống MQTT study/lcd. */
+function validateLcdText(payload) {
+  const raw = payload && payload.text;
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  const len = Array.from(trimmed).length;
+  if (len < 1 || len > 16) return null;
+  if (Buffer.byteLength(trimmed, "utf8") >= 49) return null;
+  return { text: trimmed };
+}
+
 module.exports = {
   validateDht,
   formatChart24h,
   analyzeOptimal,
   buildSessionRow,
+  validateTimerMinutes,
+  validateLcdText,
 };

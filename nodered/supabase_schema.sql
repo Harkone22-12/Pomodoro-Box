@@ -1,6 +1,26 @@
--- Supabase PostgreSQL schema for Pomodoro-Box (YC4, YC5, YC11)
--- Owner: Minh
+-- Supabase PostgreSQL schema hợp nhất cho Pomodoro-Box (Minh + Hào)
+-- Gồm 4 bảng: users, sessions (Hào - YC9), sensor_data, study_sessions (Minh - YC4, YC5, YC11)
 
+-- 1. Tài khoản người dùng (Hào - YC9)
+CREATE TABLE IF NOT EXISTS public.users (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE, -- Chuẩn hóa email (chữ thường, bỏ khoảng trắng) tại Node-RED
+  password_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 2. Phiên đăng nhập (Hào - YC9)
+CREATE TABLE IF NOT EXISTS public.sessions (
+  token TEXT PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON public.sessions (user_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON public.sessions (expires_at);
+
+-- 3. Dữ liệu cảm biến DHT22 theo chuỗi thời gian (Minh - YC4, YC5)
 CREATE TABLE IF NOT EXISTS public.sensor_data (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   temp DOUBLE PRECISION NOT NULL,
@@ -11,9 +31,10 @@ CREATE TABLE IF NOT EXISTS public.sensor_data (
 CREATE INDEX IF NOT EXISTS idx_sensor_data_created_at
   ON public.sensor_data (created_at DESC);
 
+-- 4. Nhật ký phiên học & đánh giá tập trung (Minh + Hào - YC4, YC11)
 CREATE TABLE IF NOT EXISTS public.study_sessions (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  rfid_uid TEXT,
+  user_id BIGINT REFERENCES public.users(id) ON DELETE SET NULL,
   started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   ended_at TIMESTAMPTZ,
   target_min INTEGER NOT NULL DEFAULT 25,
@@ -23,17 +44,18 @@ CREATE TABLE IF NOT EXISTS public.study_sessions (
   avg_hum DOUBLE PRECISION
 );
 
+-- Nâng cấp an toàn nếu bảng study_sessions đã tồn tại trước khi hợp nhất
+ALTER TABLE public.study_sessions
+  ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES public.users(id) ON DELETE SET NULL;
+
 CREATE INDEX IF NOT EXISTS idx_study_sessions_started_at
   ON public.study_sessions (started_at DESC);
 
--- Dữ liệu demo cho bảng study_sessions (chạy 1 lần trên Supabase SQL Editor để thử YC11)
-INSERT INTO public.study_sessions
-  (rfid_uid, started_at, ended_at, target_min, duration_min, rating, avg_temp, avg_hum)
-VALUES
-  ('A1B2C3D4', '2026-12-01T20:15:00+07:00', '2026-12-01T20:40:00+07:00', 25, 25, 5, 25.2, 58.0),
-  ('A1B2C3D4', '2026-12-02T20:30:00+07:00', '2026-12-02T20:55:00+07:00', 25, 25, 5, 24.8, 56.0),
-  ('A1B2C3D4', '2026-12-03T21:00:00+07:00', '2026-12-03T21:25:00+07:00', 25, 25, 4, 25.5, 59.0),
-  ('A1B2C3D4', '2026-12-04T08:30:00+07:00', '2026-12-04T08:55:00+07:00', 25, 25, 4, 27.0, 64.0),
-  ('A1B2C3D4', '2026-12-04T09:15:00+07:00', '2026-12-04T09:35:00+07:00', 25, 20, 3, 27.4, 66.0),
-  ('A1B2C3D4', '2026-12-05T14:00:00+07:00', '2026-12-05T14:15:00+07:00', 25, 15, 2, 32.0, 82.0),
-  ('A1B2C3D4', '2026-12-05T14:30:00+07:00', '2026-12-05T14:40:00+07:00', 25, 10, 2, 33.0, 84.0);
+CREATE INDEX IF NOT EXISTS idx_study_sessions_user_id
+  ON public.study_sessions (user_id);
+
+-- Bật RLS đồng bộ cho cả 4 bảng (Node-RED dùng SUPABASE_SERVICE_ROLE_KEY để bỏ qua RLS, chặn anon key)
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sensor_data ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.study_sessions ENABLE ROW LEVEL SECURITY;

@@ -6,6 +6,8 @@ const {
   formatChart24h,
   analyzeOptimal,
   buildSessionRow,
+  validateTimerMinutes,
+  validateLcdText,
 } = require("./minh_logic");
 
 test("validateDht nhận dữ liệu hợp lệ và gắn timestamp", () => {
@@ -94,8 +96,8 @@ test("analyzeOptimal dùng Bayesian Average (m=3) để tránh bin ít mẫu th�
 
 test("buildSessionRow điền mặc định từ latestDht và chặn input sai", () => {
   const now = new Date("2026-12-05T15:00:00.000Z");
-  const row = buildSessionRow({ duration_min: 25, rating: 5 }, { temp: 25.4, hum: 60 }, now);
-  assert.equal(row.rfid_uid, "DASHBOARD");
+  const row = buildSessionRow({ user_id: 7, duration_min: 25, rating: 5 }, { temp: 25.4, hum: 60 }, now);
+  assert.equal(row.user_id, 7);
   assert.equal(row.target_min, 25);
   assert.equal(row.duration_min, 25);
   assert.equal(row.rating, 5);
@@ -104,8 +106,25 @@ test("buildSessionRow điền mặc định từ latestDht và chặn input sai"
   assert.equal(row.ended_at, "2026-12-05T15:00:00.000Z");
   assert.equal(row.started_at, "2026-12-05T14:35:00.000Z");
 
+  assert.equal(buildSessionRow({ duration_min: 10 }, {}).user_id, null);
   assert.equal(buildSessionRow({ duration_min: 0, rating: 5 }), null);
   assert.equal(buildSessionRow({ duration_min: 25, rating: 6 }), null);
   assert.equal(buildSessionRow({ duration_min: 25, rating: 4.5 }), null);
   assert.equal(buildSessionRow({ ended_at: "not-a-date" }), null);
+});
+
+test("validateTimerMinutes chỉ nhận số nguyên 1..120", () => {
+  assert.deepEqual(validateTimerMinutes({ minutes: 25 }), { minutes: 25 });
+  assert.deepEqual(validateTimerMinutes({ minutes: "15" }), { minutes: 15 });
+  assert.equal(validateTimerMinutes({ minutes: 0 }), null);
+  assert.equal(validateTimerMinutes({ minutes: 121 }), null);
+  assert.equal(validateTimerMinutes({ minutes: 12.5 }), null);
+  assert.equal(validateTimerMinutes(null), null);
+});
+
+test("validateLcdText chỉ nhận chuỗi 1..16 ký tự và < 49 byte UTF-8", () => {
+  assert.deepEqual(validateLcdText({ text: "  Đừng làm phiền " }), { text: "Đừng làm phiền" });
+  assert.equal(validateLcdText({ text: "   " }), null);
+  assert.equal(validateLcdText({ text: "12345678901234567" }), null);
+  assert.equal(validateLcdText({ text: 123 }), null);
 });
