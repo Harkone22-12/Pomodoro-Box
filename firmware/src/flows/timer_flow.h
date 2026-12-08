@@ -7,3 +7,4 @@
 void timerSetup();
 void timerLoop();
 void timerOnMessage(const char* payload, size_t length);
+unsigned int timeRemain();

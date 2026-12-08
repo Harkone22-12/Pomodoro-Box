@@ -1,8 +1,10 @@
 #include "timer_flow.h"
 #include "../net/net.h"
+#include "esp32-hal.h"
 #include "pins.h"
 #include "topics.h"
 #include <ArduinoJson.h>
+#include <sys/_types.h>
 
 namespace {
 enum class State { idle, timing, buzzing };
@@ -72,5 +74,11 @@ void timerOnMessage(const char *payload, size_t length) {
   startTime = millis();
   state = State::timing;
   digitalWrite(PIN_BUZZER, BUZZER_OFF);
+}
 
+unsigned int timeRemain(){
+    unsigned long timePassed = millis() - startTime;
+    if (state == State::buzzing || state == State::idle ||timePassed >duration)
+        return 0;
+    return (duration - (timePassed)) / 1000;
 }
