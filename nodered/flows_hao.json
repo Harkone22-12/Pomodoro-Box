@@ -399,8 +399,8 @@
         "outputs": 0,
         "inputMode": "payload",
         "actions": [],
-        "x": 1260,
-        "y": 580,
+        "x": 1280,
+        "y": 640,
         "wires": []
     },
     {
@@ -422,7 +422,7 @@
         "className": "",
         "name": "",
         "x": 1270,
-        "y": 660,
+        "y": 700,
         "wires": [
             []
         ]
@@ -622,39 +622,6 @@
         ]
     },
     {
-        "id": "ae1fcb81920d6596",
-        "type": "ui-number-input",
-        "z": "43afd2d2437a91b7",
-        "group": "",
-        "name": "",
-        "label": "number",
-        "order": 0,
-        "width": 0,
-        "height": 0,
-        "topic": "topic",
-        "topicType": "msg",
-        "min": "1",
-        "max": "120",
-        "step": 1,
-        "tooltip": "",
-        "delay": 300,
-        "passthru": true,
-        "sendOnDelay": false,
-        "sendOnBlur": true,
-        "sendOnEnter": true,
-        "className": "",
-        "clearable": false,
-        "icon": "",
-        "iconPosition": "left",
-        "iconInnerPosition": "inside",
-        "spinner": "default",
-        "x": 540,
-        "y": 160,
-        "wires": [
-            []
-        ]
-    },
-    {
         "id": "913a43d194167c35",
         "type": "function",
         "z": "43afd2d2437a91b7",
@@ -793,7 +760,7 @@
         "authType": "",
         "senderr": false,
         "headers": [],
-        "x": 690,
+        "x": 770,
         "y": 1220,
         "wires": [
             [
@@ -834,7 +801,7 @@
         "outputs": 0,
         "inputMode": "payload",
         "actions": [],
-        "x": 1000,
+        "x": 1200,
         "y": 1320,
         "wires": []
     },
@@ -856,8 +823,8 @@
         "raw": false,
         "className": "",
         "name": "",
-        "x": 1170,
-        "y": 1240,
+        "x": 1250,
+        "y": 1220,
         "wires": [
             []
         ]
@@ -1088,7 +1055,7 @@
         }
     },
     {
-        "id": "5963261a0bf6aeaf",
+        "id": "3cfd76f46a1c148d",
         "type": "global-config",
         "env": [],
         "modules": {
