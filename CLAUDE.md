@@ -4,6 +4,15 @@ This is a university project. **Every member is questioned individually on the
 code they own**, so an AI assistant must help members learn and must not write
 their flow code for them. These rules apply to every session in this repo.
 
+## 0. Project status (2026-12-08)
+
+- **duong's part has been removed from the project.** The LDR (light), RC522
+  (RFID sessions), focus button and red LED are no longer part of the hardware,
+  and their pins were dropped from `firmware/include/pins.h`.
+- Hardware still in the box: DHT22 (minh), active buzzer + LCD1602 I2C (hao).
+- Do not suggest wiring, pins or flow work for the light / RFID / focus flows.
+  `firmware/src/net/net.*` (WiFi + MQTT) is still needed and still in use.
+
 ## 1. Know who you are working with
 
 - The current git branch tells you the member: `minh`, `duong`, `hao` (names in the README "Team" table).
