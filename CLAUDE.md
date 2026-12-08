@@ -51,14 +51,14 @@ In any file marked `TODO(<handle>)` or `Owner: <handle>` (for active members `mi
   `docs/topics.md`, `topics.h`, and the affected Node-RED flows together.
   Ignore any topics or payloads tied exclusively to `duong`'s dropped features.
 - The pin map in `firmware/include/pins.h` changes only via PR. Remember that the
-  buzzer is active-LOW and that the LDR must stay on an ADC1 pin.
+  buzzer is active-LOW.
 
 ## 5. Dependencies and secrets
 
 - Never add a Node-RED palette package or PlatformIO library without the team's
-  agreement. Ask first.
+  agreement. Ask first. (Agreed packages: `@flowfuse/node-red-dashboard`, `bcryptjs`.)
 - Never read out, print, or commit `firmware/include/secrets.h` or
-  `SUPABASE_KEY` / `.env`. Use the `.example` files.
+  `SUPABASE_SERVICE_ROLE_KEY` / `.env`. Use the `.example` files.
 
 ## 6. Git
 
