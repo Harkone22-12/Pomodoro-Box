@@ -21,8 +21,9 @@ unsigned long buzzStart;
 // TODO(hao): PIN_BUZZER as OUTPUT, set BUZZER_OFF, netSubscribe(TOPIC_TIMER,
 // timerOnMessage).
 void timerSetup() {
-  digitalWrite(PIN_BUZZER, BUZZER_OFF);
   pinMode(PIN_BUZZER, OUTPUT);
+  digitalWrite(PIN_BUZZER, BUZZER_OFF);
+
   netSubscribe(TOPIC_TIMER, timerOnMessage);
 }
 
@@ -66,7 +67,8 @@ void timerOnMessage(const char *payload, size_t length) {
   }
   int minutes = doc["minutes"];
   if (minutes < MIN_MINUTES || minutes > MAX_MINUTES) {
-    Serial.printf("[timer] minutes phải là thuộc khoảng 1 - 120: %d\n", minutes);
+    Serial.printf("[timer] minutes phải là thuộc khoảng 1 - 120: %d\n",
+                  minutes);
     return;
   }
   Serial.printf("[timer] OK minutes=%d\n", minutes);
@@ -76,9 +78,9 @@ void timerOnMessage(const char *payload, size_t length) {
   digitalWrite(PIN_BUZZER, BUZZER_OFF);
 }
 
-unsigned int timeRemain(){
-    unsigned long timePassed = millis() - startTime;
-    if (state == State::buzzing || state == State::idle ||timePassed >duration)
-        return 0;
-    return (duration - (timePassed)) / 1000;
+unsigned int timeRemain() {
+  unsigned long timePassed = millis() - startTime;
+  if (state == State::buzzing || state == State::idle || timePassed > duration)
+    return 0;
+  return (duration - (timePassed)) / 1000;
 }

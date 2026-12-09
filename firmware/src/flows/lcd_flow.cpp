@@ -1,5 +1,6 @@
 #include "lcd_flow.h"
 #include "../net/net.h"
+#include "../net/wifi_portal.h"
 #include "pins.h"
 #include "timer_flow.h"
 #include "topics.h"
@@ -7,6 +8,7 @@
 #include <LCDI2C_Multilingual.h>
 #include <Wire.h>
 #include <cstdio>
+#include <cstring>
 #include <climits>
 
 namespace {
@@ -18,13 +20,28 @@ constexpr size_t buffer = 49;
 char textBuf[buffer];
 bool needRedraw = false;
 unsigned int secBefore = UINT_MAX;
+bool portalShown = false;
+
+// While the SoftAP portal runs, tell the user where to configure Wi-Fi.
+void drawPortal() {
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("Cấu hình WiFi");
+  lcd.setCursor(0, 1);
+  lcd.print("192.168.4.1");
+}
 void drawTime(unsigned int secRemain) {
   char countDown[LCD_COLS + 1];
-  int minutes = secRemain / 60;
-  int seconds = secRemain % 60;
+  unsigned int minutes = secRemain / 60;
+  unsigned int seconds = secRemain % 60;
   secBefore = secRemain;
-  snprintf(countDown, sizeof(countDown), "%02d:%02d%-11s", minutes, seconds,
-           "");
+  // "MM:SS" (or "MMM:SS" for 100-120 min), then pad the rest of the row with
+  // spaces so characters left over from a longer previous value are erased.
+  int len = snprintf(countDown, sizeof(countDown), "%02u:%02u", minutes, seconds);
+  if (len < 0) len = 0;
+  if (len > LCD_COLS) len = LCD_COLS;
+  memset(countDown + len, ' ', LCD_COLS - len);
+  countDown[LCD_COLS] = '\0';
   lcd.setCursor(0, 1);
   lcd.print(countDown);
 }
@@ -43,6 +60,18 @@ void lcdSetup() {
 
 // TODO(hao): scroll or refresh the display if needed.
 void lcdLoop() {
+  if (wifiPortalIsActive()) {
+    if (!portalShown) {
+      drawPortal();
+      portalShown = true;
+    }
+    return;  // keep the portal screen; timer/text resume after the restart
+  }
+  if (portalShown) {  // portal closed without restart: restore normal screen
+    portalShown = false;
+    needRedraw = true;
+  }
+
   unsigned int sec = timeRemain();
   if (needRedraw) {
     lcd.clear();

@@ -311,22 +311,36 @@
         "tab": ""
     },
     {
-        "id": "e59b86468b3fd228",
-        "type": "http in",
-        "z": "43afd2d2437a91b7",
-        "name": "",
-        "url": "/api/timer",
-        "method": "post",
-        "upload": false,
-        "skipBodyParsing": false,
-        "swaggerDoc": "",
-        "x": 420,
-        "y": 300,
-        "wires": [
-            [
-                "aa1b6ed3127ac910"
-            ]
-        ]
+        "id": "79a1bf3ce388165b",
+        "type": "ui-group",
+        "name": "Timer",
+        "page": "ui_page_minh",
+        "width": 6,
+        "height": 1,
+        "order": 4,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default",
+        "keepLoaded": false,
+        "tab": ""
+    },
+    {
+        "id": "e692c2a2002aaf5a",
+        "type": "ui-group",
+        "name": "LCD",
+        "page": "ui_page_minh",
+        "width": 6,
+        "height": 1,
+        "order": 3,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default",
+        "keepLoaded": false,
+        "tab": ""
     },
     {
         "id": "aa1b6ed3127ac910",
@@ -345,10 +359,10 @@
         "wires": [
             [
                 "41eb134b2bd453aa",
-                "56ddc4bae2f40d36"
+                "af4c42631d0fe434"
             ],
             [
-                "3a7cbbb761e46cf6"
+                "0ad187e87ac46fe3"
             ]
         ]
     },
@@ -366,53 +380,9 @@
         "correl": "",
         "expiry": "",
         "broker": "mqtt_broker_minh",
-        "x": 890,
-        "y": 240,
+        "x": 910,
+        "y": 220,
         "wires": []
-    },
-    {
-        "id": "3a7cbbb761e46cf6",
-        "type": "http response",
-        "z": "43afd2d2437a91b7",
-        "name": "Sai",
-        "statusCode": "400",
-        "headers": {
-            "Access-Control-Allow-Origin": "*"
-        },
-        "x": 890,
-        "y": 360,
-        "wires": []
-    },
-    {
-        "id": "56ddc4bae2f40d36",
-        "type": "http response",
-        "z": "43afd2d2437a91b7",
-        "name": "Dung",
-        "statusCode": "200",
-        "headers": {
-            "Access-Control-Allow-Origin": "*"
-        },
-        "x": 890,
-        "y": 300,
-        "wires": []
-    },
-    {
-        "id": "79f7498595d97037",
-        "type": "http in",
-        "z": "43afd2d2437a91b7",
-        "name": "",
-        "url": "/api/lcd",
-        "method": "post",
-        "upload": false,
-        "skipBodyParsing": false,
-        "swaggerDoc": "",
-        "x": 410,
-        "y": 480,
-        "wires": [
-            [
-                "d3bc650e17c22745"
-            ]
-        ]
     },
     {
         "id": "d3bc650e17c22745",
@@ -431,10 +401,10 @@
         "wires": [
             [
                 "984b13b32db85258",
-                "cb093b270608d718"
+                "a8e638d5144b1148"
             ],
             [
-                "377a932749f062d3"
+                "7b878b98213184cf"
             ]
         ]
     },
@@ -452,34 +422,8 @@
         "correl": "",
         "expiry": "",
         "broker": "mqtt_broker_minh",
-        "x": 810,
-        "y": 440,
-        "wires": []
-    },
-    {
-        "id": "cb093b270608d718",
-        "type": "http response",
-        "z": "43afd2d2437a91b7",
-        "name": "Dung",
-        "statusCode": "200",
-        "headers": {
-            "Access-Control-Allow-Origin": "*"
-        },
-        "x": 810,
-        "y": 500,
-        "wires": []
-    },
-    {
-        "id": "377a932749f062d3",
-        "type": "http response",
-        "z": "43afd2d2437a91b7",
-        "name": "Sai",
-        "statusCode": "400",
-        "headers": {
-            "Access-Control-Allow-Origin": "*"
-        },
-        "x": 810,
-        "y": 540,
+        "x": 850,
+        "y": 420,
         "wires": []
     },
     {
@@ -1128,6 +1072,566 @@
         "name": "",
         "x": 1170,
         "y": 1240,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "37fbee0e47bcc8e4",
+        "type": "change",
+        "z": "43afd2d2437a91b7",
+        "name": "parse number input to json",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "{\"minutes\": payload}",
+                "tot": "jsonata"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 360,
+        "y": 320,
+        "wires": [
+            [
+                "aa1b6ed3127ac910"
+            ]
+        ]
+    },
+    {
+        "id": "4ee16db3f98ad27d",
+        "type": "ui-number-input",
+        "z": "43afd2d2437a91b7",
+        "group": "79a1bf3ce388165b",
+        "name": "",
+        "label": "Thời gian",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "topic": "topic",
+        "topicType": "msg",
+        "min": 0,
+        "max": "120",
+        "step": 1,
+        "tooltip": "",
+        "delay": 300,
+        "passthru": true,
+        "sendOnDelay": false,
+        "sendOnBlur": true,
+        "sendOnEnter": true,
+        "className": "",
+        "clearable": false,
+        "icon": "",
+        "iconPosition": "left",
+        "iconInnerPosition": "inside",
+        "spinner": "stacked",
+        "x": 120,
+        "y": 320,
+        "wires": [
+            [
+                "37fbee0e47bcc8e4"
+            ]
+        ]
+    },
+    {
+        "id": "26595ea1c6b0e7af",
+        "type": "ui-notification",
+        "z": "43afd2d2437a91b7",
+        "ui": "a20715cf123fb295",
+        "position": "top right",
+        "colorDefault": true,
+        "color": "#000000",
+        "displayTime": "3",
+        "showCountdown": true,
+        "outputs": 1,
+        "allowDismiss": true,
+        "dismissText": "Close",
+        "allowConfirm": false,
+        "confirmText": "Confirm",
+        "raw": false,
+        "className": "",
+        "name": "",
+        "x": 1110,
+        "y": 340,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "0ad187e87ac46fe3",
+        "type": "change",
+        "z": "43afd2d2437a91b7",
+        "name": "",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "payload.error",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 860,
+        "y": 340,
+        "wires": [
+            [
+                "26595ea1c6b0e7af"
+            ]
+        ]
+    },
+    {
+        "id": "af4c42631d0fe434",
+        "type": "change",
+        "z": "43afd2d2437a91b7",
+        "name": "",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "\"Đã hẹn giờ \" & payload.minutes & \" phút\"",
+                "tot": "jsonata"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 900,
+        "y": 280,
+        "wires": [
+            [
+                "260e964857f1540a"
+            ]
+        ]
+    },
+    {
+        "id": "260e964857f1540a",
+        "type": "ui-notification",
+        "z": "43afd2d2437a91b7",
+        "ui": "a20715cf123fb295",
+        "position": "top right",
+        "colorDefault": true,
+        "color": "#000000",
+        "displayTime": "3",
+        "showCountdown": true,
+        "outputs": 1,
+        "allowDismiss": true,
+        "dismissText": "Close",
+        "allowConfirm": false,
+        "confirmText": "Confirm",
+        "raw": false,
+        "className": "",
+        "name": "",
+        "x": 1110,
+        "y": 280,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "466bc21c96f90c15",
+        "type": "ui-text-input",
+        "z": "43afd2d2437a91b7",
+        "group": "e692c2a2002aaf5a",
+        "name": "",
+        "label": "Văn bản",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "topic": "topic",
+        "topicType": "msg",
+        "mode": "text",
+        "tooltip": "",
+        "delay": 300,
+        "passthru": true,
+        "sendOnDelay": false,
+        "sendOnBlur": true,
+        "sendOnEnter": true,
+        "className": "",
+        "clearable": false,
+        "sendOnClear": false,
+        "icon": "",
+        "iconPosition": "left",
+        "iconInnerPosition": "inside",
+        "x": 180,
+        "y": 520,
+        "wires": [
+            [
+                "6037d4f6ada4cbcf"
+            ]
+        ]
+    },
+    {
+        "id": "6037d4f6ada4cbcf",
+        "type": "change",
+        "z": "43afd2d2437a91b7",
+        "name": "",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "{\"text\": payload}",
+                "tot": "jsonata"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 340,
+        "y": 520,
+        "wires": [
+            [
+                "d3bc650e17c22745"
+            ]
+        ]
+    },
+    {
+        "id": "48f6c3002f654cac",
+        "type": "ui-button",
+        "z": "43afd2d2437a91b7",
+        "group": "79a1bf3ce388165b",
+        "name": "25 phút",
+        "label": "25 phút",
+        "order": 2,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "{\"minutes\":25}",
+        "payloadType": "json",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 200,
+        "y": 100,
+        "wires": [
+            [
+                "aa1b6ed3127ac910"
+            ]
+        ]
+    },
+    {
+        "id": "190f5a90c40fc666",
+        "type": "ui-button",
+        "z": "43afd2d2437a91b7",
+        "group": "79a1bf3ce388165b",
+        "name": "15 phút",
+        "label": "15 phút",
+        "order": 4,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "{\"minutes\":15}",
+        "payloadType": "json",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 200,
+        "y": 40,
+        "wires": [
+            [
+                "aa1b6ed3127ac910"
+            ]
+        ]
+    },
+    {
+        "id": "cf3393cc02822c16",
+        "type": "ui-button",
+        "z": "43afd2d2437a91b7",
+        "group": "79a1bf3ce388165b",
+        "name": "5 phút",
+        "label": "5 phút",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "{\"minutes\":5}",
+        "payloadType": "json",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 190,
+        "y": 160,
+        "wires": [
+            [
+                "aa1b6ed3127ac910"
+            ]
+        ]
+    },
+    {
+        "id": "52c31e0dd6990145",
+        "type": "ui-button",
+        "z": "43afd2d2437a91b7",
+        "group": "e692c2a2002aaf5a",
+        "name": "Nghỉ giải lao",
+        "label": "Nghỉ giải lao",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "{\"text\":\"Nghỉ giải lao\"}",
+        "payloadType": "json",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 270,
+        "y": 420,
+        "wires": [
+            [
+                "d3bc650e17c22745"
+            ]
+        ]
+    },
+    {
+        "id": "0147fbdee504525c",
+        "type": "ui-button",
+        "z": "43afd2d2437a91b7",
+        "group": "e692c2a2002aaf5a",
+        "name": "Học bài thôi",
+        "label": "Học bài thôi",
+        "order": 2,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "{\"text\":\"Học bài thôi\"}",
+        "payloadType": "json",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 270,
+        "y": 360,
+        "wires": [
+            [
+                "d3bc650e17c22745"
+            ]
+        ]
+    },
+    {
+        "id": "6ac5da04339124ec",
+        "type": "ui-button",
+        "z": "43afd2d2437a91b7",
+        "group": "e692c2a2002aaf5a",
+        "name": "Trạm học tập",
+        "label": "Trạm học tập",
+        "order": 4,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "{\"text\":\"Trạm học tập\"}",
+        "payloadType": "json",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 270,
+        "y": 460,
+        "wires": [
+            [
+                "d3bc650e17c22745"
+            ]
+        ]
+    },
+    {
+        "id": "7b878b98213184cf",
+        "type": "change",
+        "z": "43afd2d2437a91b7",
+        "name": "",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "payload.error",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 820,
+        "y": 560,
+        "wires": [
+            [
+                "8eb1e257e5c8518b"
+            ]
+        ]
+    },
+    {
+        "id": "a8e638d5144b1148",
+        "type": "change",
+        "z": "43afd2d2437a91b7",
+        "name": "",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "\"Đã gửi văn bản \" & payload.text & \" tới LCD\"",
+                "tot": "jsonata"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 820,
+        "y": 500,
+        "wires": [
+            [
+                "8b07d1c5e3359a68"
+            ]
+        ]
+    },
+    {
+        "id": "8eb1e257e5c8518b",
+        "type": "ui-notification",
+        "z": "43afd2d2437a91b7",
+        "ui": "a20715cf123fb295",
+        "position": "top right",
+        "colorDefault": true,
+        "color": "#000000",
+        "displayTime": "3",
+        "showCountdown": true,
+        "outputs": 1,
+        "allowDismiss": true,
+        "dismissText": "Close",
+        "allowConfirm": false,
+        "confirmText": "Confirm",
+        "raw": false,
+        "className": "",
+        "name": "",
+        "x": 1030,
+        "y": 560,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "8b07d1c5e3359a68",
+        "type": "ui-notification",
+        "z": "43afd2d2437a91b7",
+        "ui": "a20715cf123fb295",
+        "position": "top right",
+        "colorDefault": true,
+        "color": "#000000",
+        "displayTime": "3",
+        "showCountdown": true,
+        "outputs": 1,
+        "allowDismiss": true,
+        "dismissText": "Close",
+        "allowConfirm": false,
+        "confirmText": "Confirm",
+        "raw": false,
+        "className": "",
+        "name": "",
+        "x": 1030,
+        "y": 500,
         "wires": [
             []
         ]
