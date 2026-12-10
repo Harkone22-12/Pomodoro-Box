@@ -31,7 +31,8 @@ Node-RED - Tab "Minh - Backend" (nodered/flows.json)
           └──► Phân tích tối ưu (Giờ học, Nhiệt độ, Độ ẩm phù hợp)
 ```
 
-*(Ghi chú ranh giới: Việc kết nối Wi-Fi/MQTT ở ESP32 đi qua tầng mạng dùng chung `firmware/src/net/net.*`, và việc đăng nhập để vào trang `Tổng quan` trên Dashboard đi qua phần xác thực tài khoản của Hào.)*
+*(Ghi chú ranh giới: Việc kết nối Wi-Fi/MQTT ở ESP
+32 đi qua tầng mạng dùng chung `firmware/src/net/net.*`, và việc đăng nhập để vào trang `Tổng quan` trên Dashboard đi qua phần xác thực tài khoản của Hào.)*
 
 ---
 
@@ -55,6 +56,14 @@ Node-RED - Tab "Minh - Backend" (nodered/flows.json)
     - **Nhánh hiển thị Realtime (5 giây/lần):** Đẩy dữ liệu ngay lên Dashboard 2.0 để cập nhật liên tục đồng hồ đo (gauge), biểu đồ đường Realtime và nhận định trạng thái nhiệt độ, độ ẩm.
     - **Nhánh lưu cơ sở dữ liệu (giới hạn 60 giây/lần):** Dù cảm biến gửi mỗi 5 giây để hiển thị realtime, luồng lưu trữ giới hạn lại còn **1 bản ghi mỗi 60 giây** trước khi gửi yêu cầu **`POST`** vào bảng `sensor_data` trên Supabase. Cách này giúp tránh làm quá tải và tiết kiệm số dòng lưu trữ của database.
 - **Đầu ra:** Giá trị nhiệt độ, độ ẩm cập nhật tức thời trên Dashboard và các bản ghi gồm nhiệt độ, độ ẩm, thời gian được ghi trong bảng `sensor_data`.
+
+### Khối giao tiếp Supabase dùng chung (`link call` → `Supabase REST`)
+- **Đầu vào:** Các nhánh `GET`/`POST` truyền vào `msg.method` (`GET`/`POST`), `msg.path` (tên bảng và điều kiện), `msg.payload` (dữ liệu khi `POST`) và `msg.prefer` (`return=minimal` cho `sensor_data` để lưu nhanh, `return=representation` cho `study_sessions` để kiểm tra dòng vừa lưu).
+- **Cách xử lý:**
+  1. **`Gan URL & Headers`:** Đọc `SUPABASE_URL` và khóa truy cập từ `.env`, ghép đường dẫn `/rest/v1/` + `msg.path` và gắn khóa vào `msg.headers` để xác thực. Nếu thiếu cấu hình hoặc có sẵn lỗi thì trả lỗi luôn, không gọi `HTTP Supabase`.
+  2. **`HTTP Supabase`:** Gửi request HTTPS lên Supabase.
+  3. **`Parse & Check Error`:** Xóa `msg.headers` để không lộ API key ra phía sau, dùng `JSON.parse()` chuyển chuỗi dữ liệu trả về sang dạng mảng/object JS để code xử lý được, và kiểm tra tình trạng lỗi.
+- **Đầu ra:** `msg.statusCode` và `msg.payload` (dữ liệu đúng định dạng nếu thành công, hoặc `{ error, detail }` nếu lỗi).
 
 ### Bước 3: Lưu phiên học và thống kê lịch sử học tập
 - **File liên quan:** `nodered/flows.json` (tab `Minh - Backend`), bảng `study_sessions` trong `nodered/supabase_schema.sql`.
@@ -123,9 +132,10 @@ Trên trang `Tổng quan` của Node-RED Dashboard 2.0, phần giao diện của
 | **Đã dùng trong báo cáo** | Biểu đồ cột `study_sessions` theo ngày + 2 ô thống kê | Bạn đã chọn Phương án 2 để tránh trùng biểu đồ Realtime và gộp chung 1 lần `GET study_sessions`. |
 | **Đã dùng trong báo cáo** | Cold start `< 5` phiên, công thức `q`, Binning (`2°C`, `10%`, `2h`), vai trò `m = 3` chống outlier | Bạn hiểu rõ bản chất, đưa ví dụ binning chuẩn và nhớ đúng công thức `q`. |
 | **Đã dùng trong báo cáo** | `minh_logic.js` / `.test.js` chỉ dùng test khi phát triển | Bạn hiểu đúng ranh giới runtime (`flows.json`) và test phát triển. |
+| **Đã dùng trong báo cáo** | Khối `link call` (`Supabase REST`: `msg.method`/`path`/`payload`/`prefer`, xóa `headers`, `JSON.parse`) | Bạn đã giải thích đúng đầu vào, bảo mật key, chuyển dữ liệu và output. |
 | **Đã bỏ qua** | Cờ `không retain` (not retained) của MQTT | Bạn nói chưa hiểu nên không đưa vào báo cáo. |
 | **Đã bỏ qua** | `global.latestDht` (biến bộ nhớ dùng chung của Node-RED) | Bạn nói chưa rõ nên chỉ mô tả ở mức quan sát được ("kèm theo nhiệt độ và độ ẩm ghi nhận lúc lưu"). |
-| **Đã bỏ qua** | Node `link call` gọi khối Supabase dùng chung | Bạn nói chưa rõ chi tiết cấu hình nên chỉ viết "gửi yêu cầu `POST`/`GET` lên Supabase". |
+| **Đã bỏ qua** | Ngõ 2 đi tắt ra `Return` (`link out`) & `try/catch` trong `Parse & Check Error` | Bạn chưa nhớ chính xác đường đi Ngõ 2 và vai trò `try/catch` nên đã lược bỏ. |
 | **Đã bỏ qua** | `SUPABASE_SERVICE_ROLE_KEY`, RLS, kiểu dữ liệu SQL chi tiết | Bạn nói chưa rõ nên đã lược bỏ hoàn toàn. |
 | **Đã bỏ qua** | Công thức toán học chi tiết của Bayesian Average | Bạn nói không nhớ công thức nên chỉ giữ ý nghĩa cân bằng & chống outlier (`m = 3`). |
 
