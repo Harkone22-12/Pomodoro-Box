@@ -1658,7 +1658,7 @@
     "pointShape": "circle",
     "pointRadius": 2,
     "showLegend": true,
-    "removeOlder": "",
+    "removeOlder": 1,
     "removeOlderUnit": "86400",
     "removeOlderPoints": "",
     "colors": [
