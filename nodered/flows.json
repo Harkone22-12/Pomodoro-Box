@@ -1785,7 +1785,7 @@
         "type": "function",
         "z": "tab_minh",
         "name": "Prep POST session",
-        "func": "const b = msg.payload || {};\nconst durationMin = Math.round(Number(b.duration_min));\nconst rating = Number(b.rating);\nif (!(durationMin >= 1 && durationMin <= 480)) {\n  return [null, { _client: msg._client, payload: \"Thời lượng phải từ 1 đến 480 phút\", ui_update: { color: \"#dc2626\" } }];\n}\nif (!(rating >= 1 && rating <= 5)) {\n  return [null, { _client: msg._client, payload: \"Đánh giá phải từ 1 đến 5 sao\", ui_update: { color: \"#dc2626\" } }];\n}\n\nconst latest = global.get(\"latestDht\") || {};\nconst clientId = msg._client && msg._client.clientId;\nconst session = clientId ? (global.get(\"auth_sessions\") || {})[clientId] : null;\nconst now = new Date();\nconst start = new Date(now.getTime() - durationMin * 60000);\n\nreturn [{\n  method: \"POST\",\n  path: \"study_sessions\",\n  prefer: \"return=representation\",\n  _client: msg._client,\n  payload: {\n    user_id: session ? session.userId : null,\n    started_at: start.toISOString(),\n    ended_at: now.toISOString(),\n    target_min: 25,\n    duration_min: durationMin,\n    rating,\n    avg_temp: latest.temp ?? null,\n    avg_hum: latest.hum ?? null\n  }\n}, null];",
+        "func": "const b = msg.payload || {};\nconst timerMin = global.get(\"lastTimerMin\");\nconst rawDur = b.duration_min != null && b.duration_min !== \"\" ? Number(b.duration_min) : (Number.isInteger(timerMin) ? timerMin : 25);\nconst durationMin = Math.round(rawDur);\nconst rating = Number(b.rating);\nif (!(durationMin >= 1 && durationMin <= 480)) {\n  return [null, { _client: msg._client, payload: \"Thời lượng phải từ 1 đến 480 phút\", ui_update: { color: \"#dc2626\" } }];\n}\nif (!(rating >= 1 && rating <= 5)) {\n  return [null, { _client: msg._client, payload: \"Đánh giá phải từ 1 đến 5 sao\", ui_update: { color: \"#dc2626\" } }];\n}\n\nconst latest = global.get(\"latestDht\") || {};\nconst clientId = msg._client && msg._client.clientId;\nconst session = clientId ? (global.get(\"auth_sessions\") || {})[clientId] : null;\nconst now = new Date();\nconst start = new Date(now.getTime() - durationMin * 60000);\n\nreturn [{\n  method: \"POST\",\n  path: \"study_sessions\",\n  prefer: \"return=representation\",\n  _client: msg._client,\n  payload: {\n    user_id: session ? session.userId : null,\n    started_at: start.toISOString(),\n    ended_at: now.toISOString(),\n    target_min: durationMin,\n    duration_min: durationMin,\n    rating,\n    avg_temp: latest.temp ?? null,\n    avg_hum: latest.hum ?? null\n  }\n}, null];",
         "outputs": 2,
         "timeout": "",
         "noerr": 0,
@@ -2352,13 +2352,6 @@
         "height": "1",
         "options": [
             {
-                "label": "Thời lượng (phút)",
-                "key": "duration_min",
-                "type": "number",
-                "required": true,
-                "rows": null
-            },
-            {
                 "label": "Đánh giá (1–5★)",
                 "key": "rating",
                 "type": "dropdown",
@@ -2367,7 +2360,6 @@
             }
         ],
         "formValue": {
-            "duration_min": 25,
             "rating": "5"
         },
         "payload": "",
@@ -2376,7 +2368,7 @@
         "resetOnSubmit": false,
         "topic": "topic",
         "topicType": "msg",
-        "splitLayout": true,
+        "splitLayout": false,
         "className": "",
         "passthru": false,
         "dropdownOptions": [
@@ -2463,5 +2455,49 @@
         "wires": [
             []
         ]
+    },
+    {
+        "id": "mqtt_in_timer",
+        "type": "mqtt in",
+        "z": "tab_timer_sync",
+        "name": "study/timer",
+        "topic": "study/timer",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "mqtt_broker_minh",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 160,
+        "y": 120,
+        "wires": [
+            [
+                "fn_cache_timer"
+            ]
+        ]
+    },
+    {
+        "id": "fn_cache_timer",
+        "type": "function",
+        "z": "tab_timer_sync",
+        "name": "Cache Timer",
+        "func": "const min = msg.payload && msg.payload.minutes;\nif (!Number.isInteger(min) || min < 1 || min > 120) return null;\nglobal.set(\"lastTimerMin\", min);\nreturn null;",
+        "outputs": 0,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "tab_timer_sync",
+        "type": "tab",
+        "label": "Đồng bộ Timer",
+        "disabled": false,
+        "info": "Lắng nghe topic study/timer (luồng Timer của Hào) để lưu tạm thời lượng vào global.lastTimerMin."
     }
 ]
