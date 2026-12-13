@@ -1,4 +1,6 @@
 #include "net.h"
+#include "WString.h"
+#include "net/wifi_portal.h"
 #include "secrets.h"
 
 #include <PubSubClient.h>
@@ -10,6 +12,11 @@ constexpr unsigned long WIFI_RETRY_MS = 5000;
 constexpr unsigned long MQTT_RETRY_MS = 5000;
 constexpr size_t MAX_SUBSCRIPTIONS = 10;
 constexpr uint16_t MQTT_BUFFER_SIZE = 512;
+constexpr unsigned long PORTAL_RETRY_MS = 20000;
+String SSID;
+String password;
+bool anyConnected = false;
+unsigned long timeStart;
 
 struct Subscription {
   const char* topic;
@@ -26,12 +33,14 @@ unsigned long lastWifiAttemptMs = 0;
 unsigned long lastMqttAttemptMs = 0;
 bool wifiWasConnected = false;
 
-void onMqttMessage(char* topic, byte* payload, unsigned int length) {
+void onMqttMessage(char *topic, byte *payload, unsigned int length) {
   if (!topic) return;
 
-  // Copy into a null-terminated buffer so flow handlers can safely parse C strings.
+  // Copy into a null-terminated buffer so flow handlers can safely parse C
+  // strings.
   char msgBuf[MQTT_BUFFER_SIZE];
-  size_t copyLen = length < (MQTT_BUFFER_SIZE - 1) ? length : (MQTT_BUFFER_SIZE - 1);
+  size_t copyLen =
+      length < (MQTT_BUFFER_SIZE - 1) ? length : (MQTT_BUFFER_SIZE - 1);
   if (payload && copyLen > 0) {
     memcpy(msgBuf, payload, copyLen);
   }
@@ -54,7 +63,10 @@ void resubscribeAll() {
 }
 
 void ensureWifiConnected(unsigned long now) {
+  if (wifiPortalIsActive())
+    return;
   if (WiFi.status() == WL_CONNECTED) {
+    anyConnected = true;
     if (!wifiWasConnected) {
       wifiWasConnected = true;
       Serial.print("[net] WiFi connected, IP: ");
@@ -63,6 +75,10 @@ void ensureWifiConnected(unsigned long now) {
     return;
   }
 
+  if (!anyConnected && now - timeStart > PORTAL_RETRY_MS) {
+    wifiPortalStart();
+    return;
+  }
   wifiWasConnected = false;
   if (lastWifiAttemptMs != 0 && (now - lastWifiAttemptMs) < WIFI_RETRY_MS) {
     return;
@@ -70,14 +86,16 @@ void ensureWifiConnected(unsigned long now) {
   lastWifiAttemptMs = now;
 
   Serial.print("[net] Connecting WiFi SSID: ");
-  Serial.println(WIFI_SSID);
+  Serial.println(SSID);
   WiFi.disconnect(false);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  WiFi.begin(SSID, password);
 }
 
 void ensureMqttConnected(unsigned long now) {
-  if (WiFi.status() != WL_CONNECTED) return;
-  if (mqttClient.connected()) return;
+  if (WiFi.status() != WL_CONNECTED)
+    return;
+  if (mqttClient.connected())
+    return;
 
   if (lastMqttAttemptMs != 0 && (now - lastMqttAttemptMs) < MQTT_RETRY_MS) {
     return;
@@ -104,7 +122,7 @@ void ensureMqttConnected(unsigned long now) {
     Serial.println(mqttClient.state());
   }
 }
-}  // namespace
+} // namespace
 
 void netSetup() {
   WiFi.mode(WIFI_STA);
@@ -114,6 +132,11 @@ void netSetup() {
   mqttClient.setBufferSize(MQTT_BUFFER_SIZE);
   mqttClient.setCallback(onMqttMessage);
 
+  timeStart = millis();
+  if (!wifiPortalLoadCredentials(SSID, password)) {
+    SSID = WIFI_SSID;
+    password = WIFI_PASSWORD;
+  }
   ensureWifiConnected(millis());
 }
 
@@ -121,6 +144,7 @@ void netLoop() {
   unsigned long now = millis();
   ensureWifiConnected(now);
   ensureMqttConnected(now);
+  wifiPortalLoop();
 
   if (mqttClient.connected()) {
     mqttClient.loop();
@@ -131,13 +155,15 @@ bool netIsConnected() {
   return WiFi.status() == WL_CONNECTED && mqttClient.connected();
 }
 
-bool netPublish(const char* topic, const char* payload) {
-  if (!topic || !payload || !netIsConnected()) return false;
+bool netPublish(const char *topic, const char *payload) {
+  if (!topic || !payload || !netIsConnected())
+    return false;
   return mqttClient.publish(topic, payload);
 }
 
-bool netSubscribe(const char* topic, MqttHandler handler) {
-  if (!topic || !handler) return false;
+bool netSubscribe(const char *topic, MqttHandler handler) {
+  if (!topic || !handler)
+    return false;
 
   // Avoid duplicate registrations for the same topic/handler pair.
   for (size_t i = 0; i < subscriptionCount; ++i) {
