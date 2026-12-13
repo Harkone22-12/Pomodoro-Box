@@ -1,6 +1,7 @@
 # Test & scratch
 scratch/
 .playwright-mcp/
+nodered/.flows.json.backup
 
 .pio/
 firmware/.vscode/
