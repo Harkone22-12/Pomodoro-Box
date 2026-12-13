@@ -1,7 +1,12 @@
 \section{Ảnh chụp website}
 
-\subsection*{Trang Tổng quan (Phần của Minh)}
-\imageplaceholder[6.0cm]{\missinginfo{Chèn ảnh chụp trang Tổng quan trên Node-RED Dashboard 2.0}}
+\subsection*{Trang Tổng quan (Phần của Minh và điều khiển thiết bị của Hào)}
+\begin{figure}[H]
+    \centering
+    \setlength{\fboxsep}{0pt}
+    \fbox{\includegraphics[width=0.95\textwidth]{assets/web_overview.png}}
+    \caption{Giao diện trang Tổng quan trên Node-RED Dashboard 2.0}
+\end{figure}
 
 \textbf{Ghi chú tên chức năng trong hình:}
 \begin{itemize}[leftmargin=1.0cm, noitemsep, topsep=2pt]
@@ -9,10 +14,27 @@
     \item Biểu đồ thống kê thời lượng học từ Supabase Cloud (YC4, YC5)
     \item Phân tích điều kiện học tập tối ưu (YC11)
     \item Biểu mẫu lưu phiên học (YC4)
+    \item Điều khiển hiển thị LCD 1602 I2C và hẹn giờ Active Buzzer (YC3)
 \end{itemize}
 
-\subsection*{Các trang của Hào}
-\imageplaceholder[6.0cm]{\missinginfo{Hào chèn ảnh chụp các trang web (Đăng ký, Đăng nhập, Tài khoản, ...)}}
+\subsection*{Các trang xác thực tài khoản (Phần của Hào)}
+\begin{figure}[H]
+    \centering
+    \subcaptionbox{Trang Đăng ký tài khoản}[0.48\textwidth]{%
+        \setlength{\fboxsep}{0pt}\fbox{\includegraphics[width=0.98\linewidth]{assets/web_register.png}}%
+    }
+    \hfill
+    \subcaptionbox{Trang Đăng nhập}[0.48\textwidth]{%
+        \setlength{\fboxsep}{0pt}\fbox{\includegraphics[width=0.98\linewidth]{assets/web_login.png}}%
+    }
+
+    \vspace{0.3cm}
+
+    \subcaptionbox{Trang Tài khoản (Đăng xuất)}[0.48\textwidth]{%
+        \setlength{\fboxsep}{0pt}\fbox{\includegraphics[width=0.98\linewidth]{assets/web_account.png}}%
+    }
+    \caption{Các trang Đăng ký, Đăng nhập và Tài khoản trên Node-RED Dashboard 2.0}
+\end{figure}
 
 \textbf{Ghi chú tên chức năng trong hình:}
 \begin{itemize}[leftmargin=1.0cm, noitemsep, topsep=2pt]
