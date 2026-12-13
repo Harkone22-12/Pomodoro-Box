@@ -68,6 +68,15 @@
 % Macro cho các trường thông tin chưa có (Zero-Hallucination)
 \newcommand{\missinginfo}[1]{\textbf{\textcolor{red}{[Cần bổ sung: #1]}}}
 
+% Khung chờ chèn ảnh
+\newcommand{\imageplaceholder}[2][6.0cm]{%
+    \begin{center}
+        \begin{tikzpicture}
+            \node[draw=gray!70, dashed, rounded corners=4pt, minimum width=0.95\textwidth, minimum height=#1, align=center, fill=gray!5] {#2};
+        \end{tikzpicture}
+    \end{center}
+}
+
 % Cấu hình định dạng mã nguồn (JSON / Code Block)
 \definecolor{codebg}{rgb}{0.96, 0.97, 0.98}
 \lstset{
