@@ -1661,8 +1661,8 @@
         "id": "fn_validate_dht",
         "type": "function",
         "z": "tab_minh",
-        "name": "Cache + tach luong UI & DB",
-        "func": "const d = msg.payload || {};\nif (!Number.isFinite(d.temp) || !Number.isFinite(d.hum)) return [null, null];\nif (d.temp < -40 || d.temp > 80 || d.hum < 0 || d.hum > 100) return [null, null];\n\nconst reading = { temp: d.temp, hum: d.hum, ts: new Date().toISOString() };\nglobal.set(\"latestDht\", reading);\n\nreturn [\n  { payload: reading },\n  {\n    method: \"POST\",\n    path: \"sensor_data\",\n    prefer: \"return=minimal\",\n    payload: { temp: d.temp, hum: d.hum }\n  }\n];",
+        "name": "Kiểm tra DHT & gắn user_id",
+        "func": "// 1. Kiểm tra dữ liệu cảm biến DHT22 hợp lệ (-40..80°C, 0..100%)\nconst d = msg.payload || {};\nif (!Number.isFinite(d.temp) || !Number.isFinite(d.hum)) return [null, null];\nif (d.temp < -40 || d.temp > 80 || d.hum < 0 || d.hum > 100) return [null, null];\n\n// Lưu giá trị mới nhất để form phiên học dùng lại\nconst reading = { temp: d.temp, hum: d.hum, ts: new Date().toISOString() };\nglobal.set(\"latestDht\", reading);\nconst uiMsg = { payload: reading };\n\n// 2. Lấy userId của tài khoản đang đăng nhập (chưa đăng nhập thì không lưu DB)\nconst sessions = global.get(\"auth_sessions\") || {};\nlet activeUserId = null;\nfor (const s of Object.values(sessions)) {\n  if (s && s.userId && Date.parse(s.expiresAt) > Date.now()) activeUserId = s.userId;\n}\nif (!activeUserId) return [uiMsg, null];\n\n// 3. Lưu nhiệt độ, độ ẩm kèm user_id vào bảng sensor_data\nreturn [\n  uiMsg,\n  {\n    method: \"POST\",\n    path: \"sensor_data\",\n    prefer: \"return=minimal\",\n    payload: { user_id: activeUserId, temp: d.temp, hum: d.hum }\n  }\n];",
         "outputs": 2,
         "timeout": "",
         "noerr": 0,
@@ -1725,8 +1725,8 @@
         "id": "fn_prep_get_sessions",
         "type": "function",
         "z": "tab_minh",
-        "name": "Prep GET insights",
-        "func": "return {\n  method: \"GET\",\n  path: \"study_sessions?select=duration_min,target_min,rating,avg_temp,avg_hum,started_at&order=started_at.desc&limit=200\"\n};",
+        "name": "Lấy phiên học theo user_id",
+        "func": "// 1. Lấy userId của người đang đăng nhập trên trình duyệt\nconst clientId = msg._client && msg._client.clientId;\nconst s = clientId ? (global.get(\"auth_sessions\") || {})[clientId] : null;\nif (!s || !s.userId || Date.parse(s.expiresAt) <= Date.now()) return null;\n\n// 2. Chỉ truy vấn các phiên học thuộc về userId này\nreturn {\n  _client: msg._client,\n  method: \"GET\",\n  path: `study_sessions?user_id=eq.${s.userId}&select=duration_min,target_min,rating,avg_temp,avg_hum,started_at&order=started_at.desc&limit=200`\n};",
         "outputs": 1,
         "timeout": "",
         "noerr": 0,
@@ -1764,8 +1764,8 @@
         "id": "fn_analyze_optimal",
         "type": "function",
         "z": "tab_minh",
-        "name": "analyzeOptimal",
-        "func": "if (msg.statusCode >= 400 || !Array.isArray(msg.payload)) {\n  return { payload: { error: true, coldStart: true, sampleCount: 0, optimal: null } };\n}\n\nconst valid = msg.payload.filter(\n  (s) => s && s.duration_min > 0 && s.rating >= 1 && s.avg_temp != null && s.avg_hum != null && s.started_at\n);\n\nif (valid.length < 5) {\n  return { payload: { coldStart: true, sampleCount: valid.length, optimal: null } };\n}\n\nfunction addScore(groups, key, min, max, label, q) {\n  if (!groups[key]) groups[key] = { min, max, label, sum: 0, count: 0 };\n  groups[key].sum += q;\n  groups[key].count += 1;\n}\n\nfunction pickBest(groups, globalMean, m = 3) {\n  let best = null;\n  let bestAvg = -1;\n  for (const g of Object.values(groups)) {\n    const avg = (g.sum + m * globalMean) / (g.count + m);\n    if (avg > bestAvg) {\n      bestAvg = avg;\n      best = { ...g, avg };\n    }\n  }\n  return best;\n}\n\nconst tempGroups = {};\nconst humGroups = {};\nconst hourGroups = {};\nlet totalQ = 0;\n\nfor (const s of valid) {\n  const target = s.target_min > 0 ? s.target_min : 25;\n  const q = 0.5 * Math.min(1, s.duration_min / target) + 0.5 * (s.rating / 5);\n  totalQ += q;\n\n  const tLow = Math.floor(s.avg_temp / 2) * 2;\n  const hLow = Math.floor(s.avg_hum / 10) * 10;\n  const localHour = (new Date(s.started_at).getUTCHours() + 7) % 24;\n  const hrLow = Math.floor(localHour / 2) * 2;\n  const hrLabel = String(hrLow).padStart(2, \"0\") + \":00-\" + String(hrLow + 2).padStart(2, \"0\") + \":00\";\n\n  addScore(tempGroups, tLow, tLow, tLow + 2, tLow + \"–\" + (tLow + 2) + \"°C\", q);\n  addScore(humGroups, hLow, hLow, hLow + 10, hLow + \"–\" + (hLow + 10) + \"%\", q);\n  addScore(hourGroups, hrLow, hrLow, hrLow + 2, hrLabel, q);\n}\n\nconst globalMean = totalQ / valid.length;\nconst bestTemp = pickBest(tempGroups, globalMean);\nconst bestHum = pickBest(humGroups, globalMean);\nconst bestHr = pickBest(hourGroups, globalMean);\nconst avgQuality = Math.round(((bestTemp.avg + bestHum.avg + bestHr.avg) / 3) * 100) / 100;\n\nreturn {\n  payload: {\n    coldStart: false,\n    sampleCount: valid.length,\n    optimal: {\n      tempRange: [bestTemp.min, bestTemp.max],\n      humRange: [bestHum.min, bestHum.max],\n      bestHour: bestHr.label,\n      avgQuality\n    }\n  }\n};",
+        "name": "Phân tích điều kiện tối ưu (YC11)",
+        "func": "// 1. Kiểm tra dữ liệu và lọc các phiên học hợp lệ\nif (msg.statusCode >= 400 || !Array.isArray(msg.payload)) {\n  return { payload: { error: true, coldStart: true, sampleCount: 0, optimal: null } };\n}\n\nconst valid = msg.payload.filter(\n  (s) => s && s.duration_min > 0 && s.rating >= 1 && s.avg_temp != null && s.avg_hum != null && s.started_at\n);\n\n// 2. Chưa đủ 5 phiên -> trả về trạng thái khởi đầu lạnh (cold start)\nif (valid.length < 5) {\n  return { payload: { coldStart: true, sampleCount: valid.length, optimal: null } };\n}\n\n// Hàm phụ: cộng dồn điểm chất lượng cho từng nhóm và chọn nhóm cao nhất (Bayesian Average m = 3)\nfunction addScore(groups, key, min, max, label, q) {\n  if (!groups[key]) groups[key] = { min, max, label, sum: 0, count: 0 };\n  groups[key].sum += q;\n  groups[key].count += 1;\n}\n\nfunction pickBest(groups, globalMean, m = 3) {\n  let best = null;\n  let bestAvg = -1;\n  for (const g of Object.values(groups)) {\n    const avg = (g.sum + m * globalMean) / (g.count + m);\n    if (avg > bestAvg) {\n      bestAvg = avg;\n      best = { ...g, avg };\n    }\n  }\n  return best;\n}\n\n// 3. Tính điểm chất lượng q và gom nhóm theo nhiệt độ (2°C), độ ẩm (10%), khung giờ (2h)\nconst tempGroups = {};\nconst humGroups = {};\nconst hourGroups = {};\nlet totalQ = 0;\n\nfor (const s of valid) {\n  const target = s.target_min > 0 ? s.target_min : 25;\n  const q = 0.5 * Math.min(1, s.duration_min / target) + 0.5 * (s.rating / 5);\n  totalQ += q;\n\n  const tLow = Math.floor(s.avg_temp / 2) * 2;\n  const hLow = Math.floor(s.avg_hum / 10) * 10;\n  const localHour = (new Date(s.started_at).getUTCHours() + 7) % 24;\n  const hrLow = Math.floor(localHour / 2) * 2;\n  const hrLabel = String(hrLow).padStart(2, \"0\") + \":00-\" + String(hrLow + 2).padStart(2, \"0\") + \":00\";\n\n  addScore(tempGroups, tLow, tLow, tLow + 2, tLow + \"–\" + (tLow + 2) + \"°C\", q);\n  addScore(humGroups, hLow, hLow, hLow + 10, hLow + \"–\" + (hLow + 10) + \"%\", q);\n  addScore(hourGroups, hrLow, hrLow, hrLow + 2, hrLabel, q);\n}\n\n// 4. Chọn khoảng nhiệt độ, độ ẩm và khung giờ hiệu quả nhất\nconst globalMean = totalQ / valid.length;\nconst bestTemp = pickBest(tempGroups, globalMean);\nconst bestHum = pickBest(humGroups, globalMean);\nconst bestHr = pickBest(hourGroups, globalMean);\nconst avgQuality = Math.round(((bestTemp.avg + bestHum.avg + bestHr.avg) / 3) * 100) / 100;\n\nreturn {\n  payload: {\n    coldStart: false,\n    sampleCount: valid.length,\n    optimal: {\n      tempRange: [bestTemp.min, bestTemp.max],\n      humRange: [bestHum.min, bestHum.max],\n      bestHour: bestHr.label,\n      avgQuality\n    }\n  }\n};",
         "outputs": 1,
         "timeout": "",
         "noerr": 0,
@@ -1784,9 +1784,9 @@
         "id": "fn_prep_insert_session",
         "type": "function",
         "z": "tab_minh",
-        "name": "Prep POST session",
-        "func": "const b = msg.payload || {};\nconst timerMin = global.get(\"lastTimerMin\");\nconst rawDur = b.duration_min != null && b.duration_min !== \"\" ? Number(b.duration_min) : (Number.isInteger(timerMin) ? timerMin : 25);\nconst durationMin = Math.round(rawDur);\nconst rating = Number(b.rating);\nif (!(durationMin >= 1 && durationMin <= 480)) {\n  return [null, { _client: msg._client, payload: \"Thời lượng phải từ 1 đến 480 phút\", ui_update: { color: \"#dc2626\" } }];\n}\nif (!(rating >= 1 && rating <= 5)) {\n  return [null, { _client: msg._client, payload: \"Đánh giá phải từ 1 đến 5 sao\", ui_update: { color: \"#dc2626\" } }];\n}\n\nconst latest = global.get(\"latestDht\") || {};\nconst clientId = msg._client && msg._client.clientId;\nconst session = clientId ? (global.get(\"auth_sessions\") || {})[clientId] : null;\nconst now = new Date();\nconst start = new Date(now.getTime() - durationMin * 60000);\n\nreturn [{\n  method: \"POST\",\n  path: \"study_sessions\",\n  prefer: \"return=representation\",\n  _client: msg._client,\n  payload: {\n    user_id: session ? session.userId : null,\n    started_at: start.toISOString(),\n    ended_at: now.toISOString(),\n    target_min: durationMin,\n    duration_min: durationMin,\n    rating,\n    avg_temp: latest.temp ?? null,\n    avg_hum: latest.hum ?? null\n  }\n}, null];",
-        "outputs": 2,
+        "name": "Tính thời lượng & lưu phiên học",
+        "func": "// 1. Chỉ cho phép lưu khi người dùng đã đăng nhập hợp lệ\nconst clientId = msg._client && msg._client.clientId;\nconst s = clientId ? (global.get(\"auth_sessions\") || {})[clientId] : null;\nif (!s || !s.userId || Date.parse(s.expiresAt) <= Date.now()) return null;\n\n// 2. Kiểm tra điểm đánh giá (1..5 sao)\nconst rating = Number(msg.payload && msg.payload.rating);\nif (!(rating >= 1 && rating <= 5)) return null;\n\n// 3. Tính số phút thực tế đã học từ lúc đặt Timer đến lúc bấm Lưu (kẹp trong 1..targetMin)\nconst now = Date.now();\nconst timer = global.get(\"activeTimer\");\nconst targetMin = timer && timer.targetMin ? timer.targetMin : 25;\nlet durationMin = targetMin;\nlet startMs = now - targetMin * 60000;\n\nif (timer && timer.startedAt) {\n  const elapsed = Math.round((now - timer.startedAt) / 60000);\n  durationMin = Math.max(1, Math.min(targetMin, elapsed));\n  startMs = timer.startedAt;\n  global.set(\"activeTimer\", null); // Lưu xong phiên này -> xóa mốc cũ\n}\n\n// 4. Gửi phiên học kèm nhiệt ẩm hiện tại và user_id lên Supabase\nconst latest = global.get(\"latestDht\") || {};\nreturn {\n  method: \"POST\",\n  path: \"study_sessions\",\n  prefer: \"return=representation\",\n  _client: msg._client,\n  payload: {\n    user_id: s.userId,\n    started_at: new Date(startMs).toISOString(),\n    ended_at: new Date(now).toISOString(),\n    target_min: targetMin,\n    duration_min: durationMin,\n    rating,\n    avg_temp: latest.temp ?? null,\n    avg_hum: latest.hum ?? null\n  }\n};",
+        "outputs": 1,
         "timeout": "",
         "noerr": 0,
         "initialize": "",
@@ -1797,9 +1797,6 @@
         "wires": [
             [
                 "call_supa_insert"
-            ],
-            [
-                "ui_notify_minh"
             ]
         ]
     },
@@ -1839,8 +1836,8 @@
         "id": "fn_supa_prep",
         "type": "function",
         "z": "tab_minh",
-        "name": "Gan URL & Headers",
-        "func": "if (msg.statusCode >= 400) return [null, msg];\n\nconst url = env.get(\"SUPABASE_URL\");\nconst key = env.get(\"SUPABASE_SERVICE_ROLE_KEY\") || env.get(\"SUPABASE_KEY\");\nif (!url || !key) {\n  msg.statusCode = 500;\n  msg.payload = { error: \"Thiếu SUPABASE_URL hoặc SUPABASE_KEY\" };\n  node.warn(msg.payload.error);\n  return [null, msg];\n}\n\nmsg.url = url.replace(/\\/+$/, \"\") + \"/rest/v1/\" + msg.path;\nmsg.headers = { apikey: key, Authorization: \"Bearer \" + key };\nif (msg.method === \"POST\") msg.headers[\"Content-Type\"] = \"application/json\";\nif (msg.prefer) msg.headers.Prefer = msg.prefer;\nreturn [msg, null];",
+        "name": "Gắn URL & Headers Supabase",
+        "func": "// Đọc biến môi trường Supabase và gắn URL + Headers xác thực\nconst url = env.get(\"SUPABASE_URL\");\nconst key = env.get(\"SUPABASE_SERVICE_ROLE_KEY\") || env.get(\"SUPABASE_KEY\");\nif (!url || !key) {\n  msg.statusCode = 500;\n  msg.payload = { error: \"Thiếu SUPABASE_URL hoặc SUPABASE_KEY\" };\n  node.warn(msg.payload.error);\n  return [null, msg];\n}\n\nmsg.url = url.replace(/\\/+$/, \"\") + \"/rest/v1/\" + msg.path;\nmsg.headers = { apikey: key, Authorization: \"Bearer \" + key };\nif (msg.method === \"POST\") msg.headers[\"Content-Type\"] = \"application/json\";\nif (msg.prefer) msg.headers.Prefer = msg.prefer;\nreturn [msg, null];",
         "outputs": 2,
         "timeout": "",
         "noerr": 0,
@@ -1886,8 +1883,8 @@
         "id": "fn_supa_parse",
         "type": "function",
         "z": "tab_minh",
-        "name": "Parse & Check Error",
-        "func": "delete msg.headers;\ndelete msg.prefer;\nif (typeof msg.payload === \"string\" && msg.payload) {\n  try { msg.payload = JSON.parse(msg.payload); } catch {}\n}\nif (typeof msg.statusCode !== \"number\" || msg.statusCode >= 400) {\n  msg.statusCode = typeof msg.statusCode === \"number\" ? msg.statusCode : 502;\n  msg.payload = { error: \"Lỗi truy vấn Supabase\", detail: msg.payload };\n  node.warn(msg.payload);\n}\nreturn msg;",
+        "name": "Đọc kết quả & bắt lỗi Supabase",
+        "func": "// Chuyển kết quả trả về từ chuỗi JSON sang object và kiểm tra lỗi HTTP\ndelete msg.headers;\ndelete msg.prefer;\nif (typeof msg.payload === \"string\" && msg.payload) {\n  try { msg.payload = JSON.parse(msg.payload); } catch {}\n}\nif (typeof msg.statusCode !== \"number\" || msg.statusCode >= 400) {\n  msg.statusCode = typeof msg.statusCode === \"number\" ? msg.statusCode : 502;\n  msg.payload = { error: \"Lỗi truy vấn Supabase\", detail: msg.payload };\n  node.warn(msg.payload);\n}\nreturn msg;",
         "outputs": 1,
         "timeout": "",
         "noerr": 0,
@@ -1917,9 +1914,9 @@
         "id": "fn_ui_dht_live",
         "type": "function",
         "z": "tab_minh",
-        "name": "UI: Format DHT Realtime",
-        "func": "const d = msg.payload;\nconst tState = d.temp < 20 ? \"Hơi lạnh\" : d.temp <= 27 ? \"Dễ chịu\" : d.temp <= 31 ? \"Hơi ấm\" : \"Nóng\";\nconst hState = d.hum < 40 ? \"Khô\" : d.hum <= 70 ? \"Bình thường\" : \"Ẩm\";\nreturn [\n  { payload: d.temp, topic: \"Nhiệt độ (°C)\" },\n  { payload: d.hum, topic: \"Độ ẩm (%)\" },\n  { payload: tState + \" · \" + hState }\n];",
-        "outputs": 3,
+        "name": "Tách nhiệt độ & độ ẩm",
+        "func": "// Tách nhiệt độ và độ ẩm đưa lên 2 đồng hồ realtime\nconst d = msg.payload;\nreturn [\n  { payload: d.temp, topic: \"Nhiệt độ (°C)\" },\n  { payload: d.hum, topic: \"Độ ẩm (%)\" }\n];",
+        "outputs": 2,
         "noerr": 0,
         "initialize": "",
         "finalize": "",
@@ -1928,15 +1925,10 @@
         "y": 120,
         "wires": [
             [
-                "ui_gauge_temp",
-                "ui_chart_realtime"
+                "ui_gauge_temp"
             ],
             [
-                "ui_gauge_hum",
-                "ui_chart_realtime"
-            ],
-            [
-                "ui_text_dht_state"
+                "ui_gauge_hum"
             ]
         ]
     },
@@ -2033,86 +2025,11 @@
         ]
     },
     {
-        "id": "ui_text_dht_state",
-        "type": "ui-text",
-        "z": "tab_minh",
-        "group": "ui_grp_realtime",
-        "order": 3,
-        "width": "6",
-        "height": "1",
-        "name": "Trạng thái môi trường",
-        "label": "Đánh giá:",
-        "format": "{{msg.payload}}",
-        "layout": "row-spread",
-        "style": false,
-        "font": "",
-        "fontSize": 16,
-        "color": "#71717a",
-        "className": "",
-        "x": 830,
-        "y": 160,
-        "wires": []
-    },
-    {
-        "id": "ui_chart_realtime",
-        "type": "ui-chart",
-        "z": "tab_minh",
-        "group": "ui_grp_realtime",
-        "name": "Biểu đồ Realtime",
-        "label": "Xu hướng 30 mẫu gần nhất",
-        "order": 4,
-        "chartType": "line",
-        "category": "topic",
-        "categoryType": "msg",
-        "xAxisLabel": "",
-        "xAxisProperty": "",
-        "xAxisPropertyType": "timestamp",
-        "xAxisType": "time",
-        "xAxisFormat": "",
-        "xAxisFormatType": "auto",
-        "xmin": "",
-        "xmax": "",
-        "yAxisLabel": "",
-        "yAxisProperty": "payload",
-        "yAxisPropertyType": "msg",
-        "ymin": "",
-        "ymax": "",
-        "bins": 10,
-        "action": "append",
-        "stackSeries": false,
-        "pointShape": "circle",
-        "pointRadius": 3,
-        "showLegend": true,
-        "removeOlder": "1",
-        "removeOlderUnit": "3600",
-        "removeOlderPoints": "30",
-        "colors": [
-            "#ef4444",
-            "#3b82f6"
-        ],
-        "textColor": [
-            "#666666"
-        ],
-        "textColorDefault": true,
-        "gridColor": [
-            "#e5e5e5"
-        ],
-        "gridColorDefault": true,
-        "width": "6",
-        "height": "4",
-        "className": "",
-        "x": 820,
-        "y": 200,
-        "wires": [
-            []
-        ]
-    },
-    {
         "id": "fn_ui_chart_24h",
         "type": "function",
         "z": "tab_minh",
         "name": "Thống kê & Biểu đồ phiên học",
-        "func": "const rows = msg.payload;\nif (msg.statusCode >= 400 || !Array.isArray(rows)) {\n  return [null, { payload: \"--\" }, { payload: \"Lỗi DB\" }];\n}\n\nconst valid = rows.filter((s) => s && s.duration_min > 0 && s.started_at);\nif (valid.length === 0) {\n  return [{ payload: [] }, { payload: \"0 phút\" }, { payload: \"0 phiên\" }];\n}\n\nconst byDay = {};\nlet totalMin = 0;\n\nfor (const s of valid.slice().reverse()) {\n  totalMin += s.duration_min;\n  const d = new Date(new Date(s.started_at).getTime() + 7 * 3600 * 1000);\n  const day = String(d.getUTCDate()).padStart(2, \"0\") + \"/\" + String(d.getUTCMonth() + 1).padStart(2, \"0\");\n  byDay[day] = (byDay[day] || 0) + s.duration_min;\n}\n\nconst chartPoints = Object.entries(byDay).map(([day, mins]) => ({\n  series: \"Phút học\",\n  x: day,\n  y: mins\n}));\n\nreturn [\n  { payload: chartPoints },\n  { payload: totalMin + \" phút\" },\n  { payload: valid.length + \" phiên\" }\n];",
+        "func": "// 1. Kiểm tra dữ liệu phiên học trả về từ Supabase\nconst rows = msg.payload;\nif (msg.statusCode >= 400 || !Array.isArray(rows)) {\n  return [null, { payload: \"--\" }, { payload: \"Lỗi DB\" }];\n}\n\nconst valid = rows.filter((s) => s && s.duration_min > 0 && s.started_at);\nif (valid.length === 0) {\n  return [{ payload: [] }, { payload: \"0 phút\" }, { payload: \"0 phiên\" }];\n}\n\n// 2. Cộng dồn tổng phút học theo từng ngày (giờ Việt Nam UTC+7)\nconst byDay = {};\nlet totalMin = 0;\n\nfor (const s of valid.slice().reverse()) {\n  totalMin += s.duration_min;\n  const d = new Date(new Date(s.started_at).getTime() + 7 * 3600 * 1000);\n  const day = String(d.getUTCDate()).padStart(2, \"0\") + \"/\" + String(d.getUTCMonth() + 1).padStart(2, \"0\");\n  byDay[day] = (byDay[day] || 0) + s.duration_min;\n}\n\n// 3. Đưa dữ liệu ra biểu đồ cột và 2 ô thống kê\nconst chartPoints = Object.entries(byDay).map(([day, mins]) => ({\n  series: \"Phút học\",\n  x: day,\n  y: mins\n}));\n\nreturn [\n  { payload: chartPoints },\n  { payload: totalMin + \" phút\" },\n  { payload: valid.length + \" phiên\" }\n];",
         "outputs": 3,
         "noerr": 0,
         "initialize": "",
@@ -2189,8 +2106,8 @@
         "id": "fn_ui_insights",
         "type": "function",
         "z": "tab_minh",
-        "name": "UI: Format Insights",
-        "func": "const r = msg.payload;\nif (!r) return null;\nif (r.error) {\n  return [\n    { payload: \"--\" },\n    { payload: \"--\" },\n    { payload: \"Lỗi tải dữ liệu từ Supabase\" }\n  ];\n}\nif (r.coldStart || !r.optimal) {\n  return [\n    { payload: \"20:00-22:00 (mặc định)\" },\n    { payload: \"24–27°C · Độ ẩm 50–65%\" },\n    { payload: \"Mới có \" + (r.sampleCount || 0) + \"/5 phiên — cần thêm dữ liệu\" }\n  ];\n}\nconst o = r.optimal;\nconst envText = o.tempRange[0] + \"–\" + o.tempRange[1] + \"°C · Độ ẩm \" + o.humRange[0] + \"–\" + o.humRange[1] + \"%\";\nreturn [\n  { payload: o.bestHour },\n  { payload: envText },\n  { payload: Math.round(o.avgQuality * 100) + \"% hiệu quả (từ \" + r.sampleCount + \" phiên học)\" }\n];",
+        "name": "Hiển thị gợi ý tối ưu",
+        "func": "// Định dạng kết quả phân tích YC11 ra 3 dòng hiển thị trên Dashboard\nconst r = msg.payload;\nif (!r) return null;\nif (r.error) {\n  return [{ payload: \"--\" }, { payload: \"--\" }, { payload: \"Lỗi tải dữ liệu từ Supabase\" }];\n}\n\n// Chưa đủ 5 phiên -> hiển thị gợi ý mặc định\nif (r.coldStart || !r.optimal) {\n  return [\n    { payload: \"20:00-22:00 (mặc định)\" },\n    { payload: \"24–27°C · Độ ẩm 50–65%\" },\n    { payload: \"Mới có \" + (r.sampleCount || 0) + \"/5 phiên — cần thêm dữ liệu\" }\n  ];\n}\n\n// Đủ dữ liệu -> hiển thị điều kiện tối ưu tìm được\nconst o = r.optimal;\nconst envText = o.tempRange[0] + \"–\" + o.tempRange[1] + \"°C · Độ ẩm \" + o.humRange[0] + \"–\" + o.humRange[1] + \"%\";\nreturn [\n  { payload: o.bestHour },\n  { payload: envText },\n  { payload: Math.round(o.avgQuality * 100) + \"% hiệu quả (từ \" + r.sampleCount + \" phiên học)\" }\n];",
         "outputs": 3,
         "noerr": 0,
         "initialize": "",
@@ -2207,31 +2124,6 @@
             ],
             [
                 "ui_text_ins_score"
-            ]
-        ]
-    },
-    {
-        "id": "inject_auto_24h",
-        "type": "inject",
-        "z": "tab_minh",
-        "name": "Tự tải phiên học & Phân tích (60s)",
-        "props": [
-            {
-                "p": "payload"
-            }
-        ],
-        "repeat": "60",
-        "crontab": "",
-        "once": true,
-        "onceDelay": "2",
-        "topic": "",
-        "payload": "",
-        "payloadType": "str",
-        "x": 170,
-        "y": 300,
-        "wires": [
-            [
-                "fn_prep_get_sessions"
             ]
         ]
     },
@@ -2410,9 +2302,9 @@
         "id": "fn_after_insert_session",
         "type": "function",
         "z": "tab_minh",
-        "name": "Thông báo & làm mới phân tích",
-        "func": "if (msg.statusCode >= 400) {\n  const errText = msg.payload && msg.payload.error ? msg.payload.error : \"Lưu phiên học thất bại\";\n  return [null, { _client: msg._client, payload: errText, ui_update: { color: \"#dc2626\" } }];\n}\nreturn [\n  { payload: \"\" },\n  { _client: msg._client, payload: \"Đã lưu phiên học và cập nhật phân tích tối ưu!\", ui_update: { color: \"#16a34a\" } }\n];\n",
-        "outputs": 2,
+        "name": "Làm mới biểu đồ & phân tích",
+        "func": "// Lưu phiên học thành công -> tải lại biểu đồ và phân tích cho user\nif (msg.statusCode >= 400) return null;\nreturn { payload: \"\", _client: msg._client };",
+        "outputs": 1,
         "timeout": "",
         "noerr": 0,
         "initialize": "",
@@ -2423,44 +2315,48 @@
         "wires": [
             [
                 "fn_prep_get_sessions"
-            ],
-            [
-                "ui_notify_minh"
             ]
         ]
     },
     {
-        "id": "ui_notify_minh",
-        "type": "ui-notification",
+        "id": "ui_event_overview",
+        "type": "ui-event",
         "z": "tab_minh",
         "ui": "a20715cf123fb295",
-        "position": "top right",
-        "colorDefault": true,
-        "color": "#0094ce",
-        "displayTime": "3",
-        "showCountdown": true,
-        "outputs": 1,
-        "allowDismiss": true,
-        "dismissText": "Đóng",
-        "allowConfirm": false,
-        "confirmText": "OK",
-        "showInput": false,
-        "inputType": "text",
-        "inputLabel": "",
-        "raw": false,
-        "className": "",
-        "name": "Thông báo Dashboard",
-        "x": 1050,
-        "y": 660,
+        "name": "Bắt sự kiện mở trang",
+        "x": 110,
+        "y": 780,
         "wires": [
-            []
+            [
+                "fn_filter_overview"
+            ]
+        ]
+    },
+    {
+        "id": "fn_filter_overview",
+        "type": "function",
+        "z": "tab_minh",
+        "name": "Lọc vào trang Tổng quan",
+        "func": "// Chỉ tải lại dữ liệu khi người dùng mở trang \"Tổng quan\"\nconst pageName = msg.payload && msg.payload.page && msg.payload.page.name;\nif (msg.topic !== \"$pageview\" || pageName !== \"Tổng quan\") {\n  return null;\n}\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 240,
+        "y": 840,
+        "wires": [
+            [
+                "fn_prep_get_sessions"
+            ]
         ]
     },
     {
         "id": "mqtt_in_timer",
         "type": "mqtt in",
-        "z": "tab_timer_sync",
-        "name": "study/timer",
+        "z": "tab_minh",
+        "name": "Nhận Timer (study/timer)",
         "topic": "study/timer",
         "qos": "1",
         "datatype": "json",
@@ -2469,35 +2365,30 @@
         "rap": true,
         "rh": 0,
         "inputs": 0,
-        "x": 160,
-        "y": 120,
+        "x": 170,
+        "y": 540,
         "wires": [
             [
-                "fn_cache_timer"
+                "fn_save_timer"
             ]
         ]
     },
     {
-        "id": "fn_cache_timer",
+        "id": "fn_save_timer",
         "type": "function",
-        "z": "tab_timer_sync",
-        "name": "Cache Timer",
-        "func": "const min = msg.payload && msg.payload.minutes;\nif (!Number.isInteger(min) || min < 1 || min > 120) return null;\nglobal.set(\"lastTimerMin\", min);\nreturn null;",
-        "outputs": 0,
+        "z": "tab_minh",
+        "name": "Nhớ mốc bắt đầu Timer",
+        "func": "// Lưu mục tiêu (phút) và thời điểm bắt đầu khi người dùng đặt Timer\nconst min = msg.payload && msg.payload.minutes;\nif (!Number.isInteger(min) || min < 1 || min > 120) return null;\nglobal.set(\"activeTimer\", { targetMin: min, startedAt: Date.now() });\nreturn null;",
+        "outputs": 1,
         "timeout": "",
         "noerr": 0,
         "initialize": "",
         "finalize": "",
         "libs": [],
-        "x": 380,
-        "y": 120,
-        "wires": []
-    },
-    {
-        "id": "tab_timer_sync",
-        "type": "tab",
-        "label": "Đồng bộ Timer",
-        "disabled": false,
-        "info": "Lắng nghe topic study/timer (luồng Timer của Hào) để lưu tạm thời lượng vào global.lastTimerMin."
+        "x": 410,
+        "y": 540,
+        "wires": [
+            []
+        ]
     }
 ]
