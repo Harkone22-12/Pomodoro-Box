@@ -23,13 +23,21 @@ CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON public.sessions (expires_a
 -- 3. Dữ liệu cảm biến DHT22 theo chuỗi thời gian (Minh - YC4, YC5)
 CREATE TABLE IF NOT EXISTS public.sensor_data (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id BIGINT REFERENCES public.users(id) ON DELETE SET NULL,
   temp DOUBLE PRECISION NOT NULL,
   hum DOUBLE PRECISION NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Nâng cấp an toàn nếu bảng sensor_data đã tồn tại trước khi thêm user_id
+ALTER TABLE public.sensor_data
+  ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES public.users(id) ON DELETE SET NULL;
+
 CREATE INDEX IF NOT EXISTS idx_sensor_data_created_at
   ON public.sensor_data (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_sensor_data_user_created_at
+  ON public.sensor_data (user_id, created_at DESC);
 
 -- 4. Nhật ký phiên học & đánh giá tập trung (Minh + Hào - YC4, YC11)
 CREATE TABLE IF NOT EXISTS public.study_sessions (
