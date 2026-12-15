@@ -2072,7 +2072,7 @@
         "yAxisLabel": "Phút",
         "yAxisProperty": "y",
         "yAxisPropertyType": "property",
-        "ymin": "",
+        "ymin": "0",
         "ymax": "",
         "bins": 10,
         "action": "replace",
