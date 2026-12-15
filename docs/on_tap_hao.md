@@ -15,7 +15,7 @@
 5. [Timer + còi (`timer_flow.cpp`)](#5-timer--còi-active-buzzer--timer_flowcpp)
 6. [LCD1602 I2C tiếng Việt (`lcd_flow.cpp`) — YC3](#6-lcd1602-i2c-tiếng-việt--lcd_flowcpp--yc3)
 7. [Lớp mạng WiFi + MQTT (`net.cpp`)](#7-lớp-mạng-wifi--mqtt--netcpp)
-8. [SoftAP cấu hình Wi-Fi (`wifi_portal.cpp`) — YC12](#8-softap-cấu-hình-wi-fi--wifi_portalcpp--yc12)
+8. [Host Mosquitto bằng Docker](#8-host-mosquitto-bằng-docker)
 9. [Node-RED: tab `LaHao - Backend` — điều khiển Timer/LCD](#9-node-red-điều-khiển-timer-và-lcd)
 10. [Node-RED: Đăng ký / Đăng nhập / Đăng xuất / Auth Guard — YC9](#10-node-red-xác-thực-tài-khoản--yc9)
 11. [Supabase: bảng `users` và `sessions`](#11-supabase-bảng-users-và-sessions)
@@ -34,9 +34,12 @@ Theo bảng chức năng trong báo cáo cuối (`final_report/sections/01_danh_
 | 2 | **Còi báo Active Buzzer 5V** (hẹn giờ Pomodoro) | Căn bản | `firmware/src/flows/timer_flow.*`, Node-RED nhóm `Timer` |
 | 6 | **YC3: LCD1602 I2C** hiển thị tiếng Việt có dấu + đếm ngược | Nâng cao | `firmware/src/flows/lcd_flow.*`, Node-RED nhóm `LCD` |
 | 7 | **YC9: Supabase Cloud** — đăng ký, đăng nhập, đăng xuất, chặn trang khi chưa đăng nhập | Nâng cao | Node-RED tab `LaHao - Backend`, bảng `users`, `sessions` |
-| 8 | **YC12: Web Server SoftAP trên ESP32** để cấu hình Wi-Fi bằng điện thoại | Nâng cao | `firmware/src/net/wifi_portal.*` |
 
-Phần dùng chung với Minh: `firmware/src/net/net.*` (WiFi + MQTT), `nodered/supabase_schema.sql`, `nodered/flows.json`.
+Phần dùng chung với Minh: `firmware/src/net/net.*` (WiFi + MQTT), `nodered/supabase_schema.sql`, `nodered/flows.json`, broker Mosquitto chạy bằng Docker (`docker-compose.yml`, `mosquitto/mosquitto.conf`).
+
+> **YC12 (SoftAP cấu hình Wi-Fi) đã bỏ, không tính điểm.** Code `firmware/src/net/wifi_portal.*` vẫn còn trong repo
+> và vẫn được gọi từ `net.cpp` và `lcd_flow.cpp`. Xem [mục 7.4](#74-phần-softap-còn-sót-trong-code-yc12-đã-bỏ) để biết cần
+> nói gì nếu thầy hỏi tới đoạn đó.
 
 ---
 
@@ -51,7 +54,7 @@ Phần dùng chung với Minh: `firmware/src/net/net.*` (WiFi + MQTT), `nodered/
         │ MQTT publish  study/timer {"minutes":25}
         │ MQTT publish  study/lcd   {"text":"Học bài thôi"}
         ▼
-   Mosquitto (broker, cổng 1883, chạy bằng Docker)
+   Mosquitto (broker, cổng 1883, chạy trong container Docker trên laptop — xem mục 8)
         │
         ▼ MQTT subscribe
    ESP32 ── GPIO25 ──▶ Còi active-LOW
@@ -262,7 +265,7 @@ constexpr size_t buffer = 49;
 char textBuf[buffer];               // nội dung dòng 1
 bool needRedraw = false;            // cờ: có text mới cần vẽ lại
 unsigned int secBefore = UINT_MAX;  // giây đã vẽ lần trước
-bool portalShown = false;           // đang hiện màn hình SoftAP?
+bool portalShown = false;           // đang hiện màn hình SoftAP? (phần YC12 đã bỏ)
 ```
 
 **Tại sao hiển thị được tiếng Việt có dấu?**
@@ -325,7 +328,8 @@ if (secBefore != sec) drawTime(sec);  // (d) giây thay đổi: chỉ vẽ lại
 
 - **Chỉ vẽ khi có thay đổi**: không gọi `lcd.clear()` mỗi vòng loop (sẽ nhấp nháy và tốn thời gian I2C). Dòng 2 chỉ vẽ lại **1 lần/giây** nhờ so sánh `secBefore`.
 - `secBefore = UINT_MAX` ban đầu → giá trị "không thể có", đảm bảo lần đầu luôn vẽ `00:00`.
-- `drawPortal()` hiển thị "Cấu hình WiFi / 192.168.4.1" để người dùng biết phải vào địa chỉ nào.
+- Phần (a) và (b) là của YC12 đã bỏ: `drawPortal()` hiện "Cấu hình WiFi / 192.168.4.1" khi ESP32 phát SoftAP.
+  Khi chạy bình thường, `wifiPortalIsActive()` luôn trả `false` nên hai nhánh này bị bỏ qua, chỉ còn (c) và (d).
 
 ### 6.5. `drawTime()` — định dạng MM:SS
 
@@ -350,7 +354,7 @@ lcd.print(countDown);
 
 ## 7. Lớp mạng WiFi + MQTT — `net.cpp`
 
-File dùng chung với Minh, nhưng phần **tích hợp SoftAP** là của Hào.
+File dùng chung với Minh. Đây là phần **kết nối tới broker Mosquitto** (mục 8) và nhận lệnh cho Timer/LCD.
 
 ### 7.1. API cho các flow (`net.h`)
 
@@ -391,7 +395,14 @@ if (lastWifiAttemptMs != 0 && (now - lastWifiAttemptMs) < WIFI_RETRY_MS) return;
 
 Thử lại WiFi/MQTT mỗi 5 giây, không có vòng `while (!connected) delay(500);` → mất mạng thì còi và LCD **vẫn chạy**.
 
-### 7.4. Tích hợp SoftAP (phần Hào thêm)
+### 7.4. Phần SoftAP còn sót trong code (YC12 đã bỏ)
+
+YC12 không tính điểm, nhưng code vẫn còn và **vẫn chạy**, nên cần hiểu nó ở mức tổng quát.
+Nếu thầy hỏi, trả lời: *"Đây là phần YC12 em đã thử làm nhưng bỏ, không đăng ký tính điểm. Nó chỉ bật khi
+ESP32 không vào được Wi-Fi trong 20 giây; bình thường không ảnh hưởng tới Timer/LCD."*
+
+Thứ tự ESP32 chọn Wi-Fi: **Wi-Fi đã lưu trong flash (Preferences) được ưu tiên trước `secrets.h`**. Muốn dùng lại
+`WIFI_SSID` trong `secrets.h` thì xóa flash bằng `pio run -t erase` rồi nạp lại.
 
 ```cpp
 void netSetup() {
@@ -421,98 +432,114 @@ Logic: **Sau khi khởi động 20 giây mà chưa từng vào được Wi-Fi** 
 
 ---
 
-## 8. SoftAP cấu hình Wi-Fi — `wifi_portal.cpp` — YC12
+## 8. Host Mosquitto bằng Docker
 
-### 8.1. Ý tưởng
+### 8.1. Mosquitto là gì, vì sao cần
 
-Không cần nạp lại firmware khi đổi Wi-Fi:
+- **MQTT** là giao thức **publish/subscribe**: bên gửi không gửi thẳng cho bên nhận, mà gửi lên một **topic** ở
+  **broker**; ai đã **subscribe** topic đó thì broker chuyển tin cho họ.
+- **Mosquitto** (Eclipse) là phần mềm **broker** MQTT. Trong đồ án nó là "bưu điện" ở giữa:
+  - Node-RED **publish** `study/timer`, `study/lcd` → Mosquitto → ESP32 (đã **subscribe**).
+  - ESP32 **publish** `study/dht` → Mosquitto → Node-RED (phần Minh).
+- Lợi ích: ESP32 và Node-RED **không cần biết địa chỉ của nhau**, chỉ cần biết địa chỉ broker. Thêm thiết bị mới
+  chỉ việc subscribe cùng topic.
 
-1. ESP32 không vào được Wi-Fi → tự phát mạng mở **`StudyStation-Setup`**.
-2. Điện thoại kết nối mạng này → trang cấu hình **tự bật lên** (captive portal) hoặc vào `http://192.168.4.1`.
-3. Chọn mạng, nhập mật khẩu → bấm "Lưu và khởi động lại".
-4. ESP32 lưu vào **flash** (thư viện `Preferences`) → khởi động lại → kết nối Wi-Fi mới.
+### 8.2. Docker là gì, vì sao dùng Docker
 
-### 8.2. Các thành phần
+- **Image**: bản đóng gói sẵn phần mềm + mọi thứ nó cần (ở đây là `eclipse-mosquitto:2`, tải từ Docker Hub).
+- **Container**: một bản đang chạy của image, tách biệt với hệ điều hành của laptop.
+- **Docker Compose**: mô tả container bằng file `docker-compose.yml`, chạy bằng một lệnh.
 
-| Thành phần | Vai trò |
+Vì sao không cài Mosquitto thẳng vào Windows:
+1. **Không phải cài đặt**: chỉ cần Docker Desktop, máy nào trong nhóm cũng chạy giống nhau.
+2. **Cấu hình nằm trong repo** (`mosquitto/mosquitto.conf`) → cả nhóm dùng chung một cấu hình.
+3. **Dọn dẹp dễ**: xóa container là sạch, không để lại service trong Windows.
+4. Database dùng Supabase Cloud nên compose **chỉ có một service** là broker.
+
+### 8.3. `docker-compose.yml` — giải thích từng dòng
+
+```yaml
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2            # image chính thức, phiên bản 2.x
+    container_name: study-station-mosquitto
+    ports:
+      - "1883:1883"                       # cổng_laptop:cổng_container
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    restart: unless-stopped
+```
+
+| Dòng | Ý nghĩa |
 |---|---|
-| `WiFi.softAP(...)` | ESP32 làm **điểm phát** (Access Point), IP `192.168.4.1` |
-| `DNSServer` cổng 53, tên miền `"*"` | Trả lời **mọi** tên miền bằng IP của ESP32 → điện thoại mở trang nào cũng về ESP32 |
-| `WebServer server(80)` | Máy chủ HTTP phục vụ form |
-| `Preferences` (NVS) | Lưu SSID/mật khẩu vào flash, không mất khi tắt nguồn |
+| `image: eclipse-mosquitto:2` | Dùng Mosquitto bản 2.x. Docker tự tải về lần đầu. |
+| `container_name` | Đặt tên cố định để gọi `docker logs study-station-mosquitto`, `docker exec ...`. |
+| `ports: "1883:1883"` | **Port mapping**: kết nối tới cổng 1883 **của laptop** được Docker chuyển vào cổng 1883 **trong container**. Không có dòng này thì broker chỉ nằm trong mạng riêng của Docker, ESP32 không vào được. |
+| `volumes: ...:ro` | **Gắn file cấu hình** của repo vào đúng chỗ Mosquitto đọc trong container. `ro` = read-only, container không sửa được file. Sửa file thì chỉ cần restart container. |
+| `restart: unless-stopped` | Container tự chạy lại khi Docker khởi động lại hoặc khi bị lỗi, trừ khi mình tự `stop`. |
 
-### 8.3. `wifiPortalStart()`
+### 8.4. `mosquitto/mosquitto.conf`
 
-```cpp
-if (active) return;                  // gọi nhiều lần cũng an toàn (idempotent)
-WiFi.disconnect(false);
-WiFi.mode(WIFI_AP_STA);              // vừa phát AP, vừa giữ radio STA để quét mạng
-scanNetworks();                      // quét 1 lần (~2-3 s), lưu sẵn danh sách <option>
-WiFi.softAPConfig(AP_IP, AP_IP, AP_MASK);
-WiFi.softAP(WIFI_PORTAL_AP_SSID);    // mạng mở, không mật khẩu
-dnsServer.start(DNS_PORT, "*", AP_IP);
-server.on("/", HTTP_GET, handleRoot);
-server.on("/save", HTTP_POST, handleSave);
-server.onNotFound(handleNotFound);
-server.begin();
-active = true;
+```conf
+listener 1883 0.0.0.0
+allow_anonymous true
 ```
 
-- **Chế độ `WIFI_AP_STA`**: cần STA để `WiFi.scanNetworks()` hoạt động trong khi AP vẫn phát.
-- Quét mạng **chỉ 1 lần lúc bắt đầu** vì quét là thao tác chặn vài giây.
+- **`listener 1883 0.0.0.0`**: nghe cổng 1883 trên **mọi địa chỉ mạng**. Mosquitto **bản 2.x mặc định chỉ nhận kết nối
+  từ chính máy nó** nếu không khai báo listener — khi đó Docker chuyển kết nối vào cũng bị từ chối.
+- **`allow_anonymous true`**: cho kết nối **không cần tài khoản**. Bản 2.x mặc định là `false`. Vì vậy trong
+  `secrets.h`, `MQTT_USERNAME` để rỗng. Chỉ dùng cho phát triển/demo; triển khai thật phải đặt mật khẩu
+  (`password_file`) và TLS (cổng 8883).
 
-### 8.4. Captive portal hoạt động thế nào?
+### 8.5. Đường đi của kết nối
 
-Điện thoại khi vào Wi-Fi mới sẽ thử truy cập một URL kiểm tra (vd. `connectivitycheck.gstatic.com`, `captive.apple.com`).
-- DNS giả trả về `192.168.4.1` cho tên miền đó.
-- `handleNotFound()` trả **HTTP 302** chuyển hướng về `http://192.168.4.1/`.
-- Điện thoại thấy "không có Internet thật, bị chuyển hướng" → tự mở cửa sổ đăng nhập = trang form của mình.
-
-### 8.5. `handleRoot()` — trang form
-
-- HTML nằm trong `PROGMEM` (`PAGE_HEAD`, `PAGE_TAIL`) — chuỗi lớn để ở flash, đỡ tốn RAM. `R"HTML( ... )HTML"` là **raw string literal** của C++11, viết HTML không cần escape dấu `"`.
-- Có `<select>` danh sách mạng quét được; chọn thì JS `ssid.value=this.value` điền vào ô SSID.
-- Ô SSID `maxlength=32`, mật khẩu `maxlength=63`.
-
-### 8.6. `htmlEscape()` — chống XSS
-
-Tên mạng Wi-Fi "từ trên không" — ai cũng đặt được, ví dụ SSID là `<script>...</script>`. Nếu ghép thẳng vào HTML, script sẽ chạy trên điện thoại người dùng (**XSS**). Hàm đổi `& < > " '` thành `&amp; &lt; &gt; &quot; &#39;`.
-
-### 8.7. `handleSave()` — kiểm tra và lưu
-
-```cpp
-String ssid = server.arg("ssid"); ssid.trim();
-String pass = server.arg("pass");
-// Chuẩn 802.11: SSID 1–32 byte; mật khẩu WPA2 rỗng (mạng mở) hoặc 8–63 ký tự
-if (ssid.isEmpty() || ssid.length() > 32 ||
-    (pass.length() > 0 && (pass.length() < 8 || pass.length() > 63))) {
-  sendPage(400, ...);   // 400 Bad Request
-  return;
-}
-Preferences prefs;
-prefs.begin("wifi", false);          // false = mở để GHI
-prefs.putString("ssid", ssid);
-prefs.putString("pass", pass);
-prefs.end();
-sendPage(200, "Đã lưu ...");
-restartAtMs = millis() + RESTART_DELAY_MS;   // hẹn khởi động lại sau 2 s
-if (restartAtMs == 0) restartAtMs = 1;       // 0 nghĩa là "chưa hẹn"
+```text
+ESP32 (10.45.250.245) ──TCP──▶ IP laptop:1883 ──port mapping──▶ container Mosquitto:1883
+Node-RED (chạy trên laptop) ──▶ localhost:1883 ──port mapping──▶ cùng container
 ```
 
-- Kiểm tra ở **server** dù HTML đã có `maxlength`, vì client có thể bị sửa.
-- **Không restart ngay**: phải đợi 2 s để trang "Đã lưu" kịp gửi về điện thoại. Việc restart được làm trong `wifiPortalLoop()` (lại là kiểu không chặn bằng `millis()`).
-- `(long)(millis() - restartAtMs) >= 0`: ép sang có dấu để so sánh đúng khi `millis()` tràn.
+- **ESP32 phải dùng IP LAN của laptop** trong `MQTT_HOST`. `localhost` trên ESP32 là **chính ESP32** — trên đó
+  không có broker, nên báo `rc=-2`.
+- **ESP32 và laptop phải cùng một mạng** (ví dụ cùng hotspot điện thoại). Wi-Fi công cộng của trường thường
+  **cô lập các thiết bị** với nhau nên không kết nối được.
+- **Windows Firewall** phải cho phép cổng 1883 vào. Nên đặt mạng hotspot là **Private** và chỉ mở cổng cho Private.
+- Trong log broker, mọi client đều hiện địa chỉ `172.18.0.1`: đó là **cổng của mạng ảo Docker**, vì Docker chuyển
+  tiếp kết nối nên broker không thấy IP thật của ESP32.
 
-### 8.8. `wifiPortalLoadCredentials()`
+### 8.6. Các lệnh hay dùng
 
-```cpp
-if (!prefs.begin("wifi", true)) return false;   // true = chỉ đọc; namespace chưa tồn tại → false
-ssid = prefs.getString("ssid", "");
-...
-return !ssid.isEmpty();
+```powershell
+docker compose up -d                                # chạy broker ở chế độ nền (-d = detached)
+docker ps                                           # xem container có đang Up không
+docker logs --tail 30 study-station-mosquitto       # xem ai kết nối / ngắt kết nối
+docker compose down                                 # dừng và xóa container
 ```
 
-`wifiPortalClearCredentials()` xóa namespace → lần sau quay về `secrets.h`.
+Xem mọi tin nhắn đi qua broker (dùng `mosquitto_sub` có sẵn trong container):
+
+```powershell
+docker exec -it study-station-mosquitto mosquitto_sub -t "study/#" -v
+```
+
+Tự gửi lệnh thử xuống ESP32 mà không cần Node-RED:
+
+```powershell
+docker exec -it study-station-mosquitto mosquitto_pub -t study/timer -q 1 -m '{"minutes":1}'
+```
+
+`#` là **wildcard nhiều cấp**: `study/#` khớp `study/dht`, `study/timer`, `study/lcd`.
+
+### 8.7. Đọc log broker
+
+| Log | Ý nghĩa |
+|---|---|
+| `New client connected ... as study-station-esp32 (p4, c1, k15)` | ESP32 vào được. `p4` = MQTT 3.1.1, `c1` = clean session, `k15` = keep-alive 15 giây (mặc định của PubSubClient). |
+| `... as nodered-study-station (... k60)` | Node-RED vào được, keep-alive 60 giây. |
+| `Client study-station-esp32 ... disconnected: exceeded timeout` | Quá 1,5 × 15 giây broker không nghe gì từ ESP32 (mất Wi-Fi, bị reset, hoặc `loop()` bị chặn) → broker tự ngắt. |
+| Không thấy dòng nào của ESP32 | ESP32 không tới được broker: sai `MQTT_HOST`, khác mạng, hoặc firewall. |
+
+Đây cũng là lý do code không được dùng `delay()` dài: `mqttClient.loop()` phải được gọi thường xuyên để gửi gói
+keep-alive (PINGREQ), nếu không broker sẽ ngắt kết nối.
 
 ---
 
@@ -744,14 +771,16 @@ ALTER TABLE public.sessions ENABLE ROW LEVEL SECURITY;
 
 ## 12. Kịch bản demo đầu-cuối
 
-1. `docker compose up -d` (Mosquitto) → chạy Node-RED → nạp firmware.
-2. **SoftAP:** cho ESP32 một Wi-Fi sai → sau ~20 s LCD hiện "Cấu hình WiFi / 192.168.4.1" → điện thoại vào `StudyStation-Setup` → form tự mở → chọn mạng, nhập mật khẩu → ESP32 khởi động lại và kết nối.
+1. Bật hotspot điện thoại (**2.4 GHz**, tắt "tự tắt khi không có thiết bị"). Cho **laptop và ESP32** cùng vào hotspot.
+   Chạy `ipconfig`, đặt `MQTT_HOST` = IP laptop, nạp firmware.
+2. `docker compose up -d` → `docker ps` thấy `study-station-mosquitto` Up → chạy Node-RED.
+   Serial in `[net] MQTT connected`; `docker logs` thấy `study-station-esp32` connected.
 3. Mở `http://<IP>:1880/dashboard/overview` khi **chưa đăng nhập** → bị đẩy về trang Đăng nhập + thông báo.
 4. **Đăng ký** (thử email sai định dạng, mật khẩu < 8, xác nhận không khớp, email trùng) → thành công → tự sang trang Đăng nhập.
 5. **Đăng nhập** sai → "Email hoặc mật khẩu không đúng."; đúng → "Xin chào, ..." và vào Tổng quan. Mở Supabase thấy dòng mới trong `sessions`.
 6. Bấm **"Học bài thôi"** → LCD dòng 1 hiện "Học bài thôi" có dấu.
 7. Bấm **"5 phút"** (hoặc nhập 1 cho nhanh) → LCD dòng 2 đếm `04:59`, `04:58`, ... → hết giờ còi kêu 3 s.
-8. Nhập 0 hoặc 200 phút → thông báo lỗi, không có gì gửi xuống ESP32.
+8. Nhập 0 phút → thông báo lỗi, không có gì gửi xuống ESP32. (Đừng demo 200: widget sẽ gửi 20, xem hạn chế số 8.)
 9. Debug MQTT: `docker exec -it study-station-mosquitto mosquitto_sub -t 'study/#' -v`.
 10. **Đăng xuất** ở trang Tài khoản → dòng trong `sessions` bị xóa → về trang Đăng nhập.
 
@@ -773,16 +802,24 @@ ALTER TABLE public.sessions ENABLE ROW LEVEL SECURITY;
 - *Vì sao timer không tự vẽ LCD?* → Tách trách nhiệm: timer lo thời gian + còi, LCD hỏi `timeRemain()`.
 - *I2C địa chỉ 0x27 là gì?* → Địa chỉ mặc định của chip PCF8574 trên module; nếu không hiện chữ có thể là 0x3F (dùng I2C scanner để dò).
 
-**Mạng / SoftAP**
+**Mạng / MQTT**
 
 - *QoS 1 và không retain, vì sao?* → Đảm bảo lệnh tới nơi; không retain để reconnect không chạy lại lệnh cũ.
 - *Vì sao `resubscribeAll` sau mỗi lần reconnect?* → Broker quên subscription của phiên cũ.
-- *Captive portal hoạt động thế nào?* → DNS trả mọi tên miền về 192.168.4.1 + `onNotFound` redirect 302 về form.
-- *Khi nào bật SoftAP?* → 20 s sau khởi động mà **chưa từng** kết nối Wi-Fi (`anyConnected == false`).
-- *Lưu Wi-Fi ở đâu?* → NVS flash qua `Preferences`, namespace `"wifi"`, không mất khi tắt nguồn.
-- *Vì sao đợi 2 s rồi mới restart?* → Cho trang "Đã lưu" kịp về điện thoại.
-- *`htmlEscape` để làm gì?* → Chống XSS từ SSID độc hại.
-- *Ràng buộc 8–63 ký tự từ đâu?* → Chuẩn WPA2-PSK (passphrase 8–63), SSID tối đa 32 byte.
+- *Payload MQTT có `'\0'` không?* → Không, nó là mảng byte; `net.cpp` chép sang buffer và thêm `'\0'` trước khi gọi handler.
+- *Mất Wi-Fi thì còi/LCD có đứng không?* → Không, kết nối lại mỗi 5 s bằng `millis()`, không vòng lặp chờ.
+
+**Mosquitto / Docker**
+
+- *Broker là gì, sao không gửi thẳng Node-RED → ESP32?* → Mô hình publish/subscribe: hai bên chỉ cần biết địa chỉ broker và tên topic, không cần biết nhau.
+- *Vì sao chạy Mosquitto bằng Docker?* → Không phải cài vào Windows, cả nhóm chạy cùng image và cùng file cấu hình trong repo, xóa container là sạch.
+- *`"1883:1883"` nghĩa là gì?* → Port mapping `cổng_laptop:cổng_container`; không có thì thiết bị ngoài không vào được broker.
+- *Volume `:ro` để làm gì?* → Gắn `mosquitto.conf` của repo vào container, chỉ đọc.
+- *Sao phải có `listener 1883 0.0.0.0` và `allow_anonymous true`?* → Mosquitto 2.x mặc định chỉ nhận kết nối từ chính nó và bắt đăng nhập; hai dòng này mở cho LAN và cho kết nối ẩn danh (chỉ dùng khi phát triển).
+- *Sao ESP32 không dùng `localhost`?* → `localhost` trên ESP32 là chính ESP32; phải dùng IP LAN của laptop, cùng mạng, firewall mở 1883.
+- *`rc=-2` là gì?* → PubSubClient không mở được kết nối TCP tới broker: sai IP, khác mạng, hoặc firewall chặn.
+- *`exceeded timeout` trong log broker?* → Quá 1,5 × keep-alive (15 s) không nhận gói nào từ ESP32 → broker ngắt.
+- *Debug thế nào?* → `docker logs`, `mosquitto_sub -t "study/#" -v`, tự gửi lệnh bằng `mosquitto_pub`.
 
 **Node-RED / Supabase / bảo mật**
 
@@ -807,8 +844,9 @@ Biết trước để tự tin khi bị hỏi "có điểm yếu nào không?":
 2. **Session hết hạn trong DB không tự xóa** (chỉ xóa khi đăng xuất); có index `expires_at` để sau này viết job dọn.
 3. **Auth Guard dựa vào sự kiện `$pageview` phía server** — nội dung trang đã gửi về trình duyệt trước khi bị chuyển hướng; đây là bảo vệ ở mức điều hướng UI.
 4. **Mosquitto không có mật khẩu/TLS** (`MQTT_USERNAME` rỗng) → trong mạng LAN ai cũng publish được lệnh; vì vậy ESP32 mới phải kiểm tra lại payload.
-5. **SoftAP là mạng mở**, không mật khẩu; chỉ bật khi chưa từng vào Wi-Fi.
+5. **Broker chỉ chạy trên laptop**: laptop tắt hoặc đổi IP thì ESP32 mất kết nối; `MQTT_HOST` ghi cứng trong `secrets.h` nên đổi IP phải nạp lại firmware.
 6. **LCD chỉ có 8 ô CGRAM** → câu có quá nhiều chữ có dấu khác nhau có thể hiển thị sai.
 7. **Node-RED đếm độ dài theo ký tự JS (UTF-16)**, ESP32 đếm theo byte UTF-8 → hai giới hạn khác đơn vị, nhưng 16 ký tự tiếng Việt luôn ≤ 48 byte nên khớp.
-8. Ô nhập Thời gian để `min: 0` nhưng hàm kiểm tra từ chối 0 → nhập 0 sẽ ra thông báo lỗi (đúng ý đồ, chỉ là giới hạn UI và logic chưa đồng nhất).
+8. Ô nhập Thời gian (`ui-number-input`, `min: 0`, `max: 120`) do Vuetify `VNumberInput` vẽ: nó **chỉ ghi nhận giá trị trong min..max**, nên gõ `150` thì phím `0` cuối bị bỏ qua và widget gửi `15` (trông như chia 10). `validate minutes` không bao giờ thấy số > 120. Còn `0` thì lọt qua widget và bị function báo lỗi → giới hạn ở UI và ở logic chưa đồng nhất.
 9. README/`docs/topics.md` vẫn ghi `POST /api/timer`, `POST /api/lcd` nhưng flow hiện tại không có node `http in` — tài liệu cũ hơn code.
+10. **YC12 (SoftAP) đã bỏ** nhưng code `wifi_portal.*` vẫn được biên dịch và vẫn bật sau 20 s nếu không vào được Wi-Fi.
