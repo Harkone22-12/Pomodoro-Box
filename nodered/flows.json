@@ -2379,7 +2379,7 @@
         "type": "function",
         "z": "tab_minh",
         "name": "Nhớ mốc bắt đầu Timer",
-        "func": "// Lưu số phút mục tiêu và thời điểm bắt đầu khi đặt Timer\nlet timerData = {\n    targetMin: msg.payload.minutes,\n    startedAt: Date.now()\n};\nglobal.set(\"activeTimer\", timerData);\n\nreturn null;",
+        "func": "// Chỉ lưu mốc bắt đầu khi chưa có phiên đang chạy (đặt lại Timer không ghi đè mốc cũ)\nlet currentTimer = global.get(\"activeTimer\");\nif (currentTimer && currentTimer.startedAt) {\n    return null;\n}\n\nlet timerData = {\n    targetMin: msg.payload.minutes,\n    startedAt: Date.now()\n};\nglobal.set(\"activeTimer\", timerData);\n\nreturn null;",
         "outputs": 1,
         "timeout": "",
         "noerr": 0,
